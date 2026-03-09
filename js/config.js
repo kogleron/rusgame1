@@ -87,6 +87,15 @@ const CONFIG = {
   LEADERBOARD_KEY: 'galaxy_invasion_scores',
   LEADERBOARD_MAX: 10,
 
+  // Skins shop
+  SKIN_ORDER: ['DEFAULT', 'GHOST', 'FIRE', 'DUCK'],
+  SKINS: {
+    DEFAULT: { label: 'DEFAULT', price: 0,  color: '#00ff88', desc: 'Classic fighter' },
+    GHOST:   { label: 'GHOST',   price: 20, color: '#aaddff', desc: 'Spectral apparition' },
+    FIRE:    { label: 'FIRE',    price: 20, color: '#ff8800', desc: 'Scorching hot' },
+    DUCK:    { label: 'DUCK',    price: 20, color: '#ffdd00', desc: 'Quack! Quack!' },
+  },
+
   // Coins
   COIN_FALL_SPEED: 65,
   COIN_SIZE: 10,

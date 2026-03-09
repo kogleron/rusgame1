@@ -5,6 +5,7 @@ const STATES = {
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   LEVEL_CLEAR: 'LEVEL_CLEAR',
+  SHOP: 'SHOP',
   GAME_OVER: 'GAME_OVER',
   LEADERBOARD: 'LEADERBOARD',
   NAME_ENTRY: 'NAME_ENTRY',
@@ -40,6 +41,11 @@ class Game {
 
     // Difficulty (0=Easy, 1=Normal, 2=Hard)
     this.difficultyMode = 1;
+
+    // Skins
+    this.activeSkin = 'DEFAULT';
+    this.ownedSkins = new Set(['DEFAULT']);
+    this.shopSelectedIdx = 0;
 
     // UI state
     this.stars = UI.createStars();
@@ -182,6 +188,7 @@ class Game {
       case STATES.PLAYING:    this._updatePlaying(dt);   break;
       case STATES.PAUSED:     this._updatePaused();      break;
       case STATES.LEVEL_CLEAR: this._updateLevelClear(dt); break;
+      case STATES.SHOP:        this._updateShop();         break;
       case STATES.GAME_OVER:  this._updateGameOver();    break;
       case STATES.NAME_ENTRY: this._updateNameEntry(dt); break;
       case STATES.LEADERBOARD: this._updateLeaderboard(); break;
@@ -224,10 +231,38 @@ class Game {
     this._updateParticles(dt);
 
     if (this.levelClearTimer >= this.levelClearDelay) {
+      this.levelClearTimer = 0;
+      this.shopSelectedIdx = 0;
+      this.state = STATES.SHOP;
+    }
+  }
+
+  _updateShop() {
+    const order = CONFIG.SKIN_ORDER;
+
+    if (this.input.isJustPressed('ArrowLeft') || this.input.isJustPressed('KeyA')) {
+      this.shopSelectedIdx = (this.shopSelectedIdx - 1 + order.length) % order.length;
+    }
+    if (this.input.isJustPressed('ArrowRight') || this.input.isJustPressed('KeyD')) {
+      this.shopSelectedIdx = (this.shopSelectedIdx + 1) % order.length;
+    }
+
+    if (this.input.isEnter()) {
+      const skinKey = order[this.shopSelectedIdx];
+      const cfg = CONFIG.SKINS[skinKey];
+      if (this.ownedSkins.has(skinKey)) {
+        this.activeSkin = skinKey;
+      } else if (this.coinCount >= cfg.price) {
+        this.coinCount -= cfg.price;
+        this.ownedSkins.add(skinKey);
+        this.activeSkin = skinKey;
+      }
+    }
+
+    if (this.input.isJustPressed('Space') || this.input.isJustPressed('Escape')) {
       this.level++;
       this._startLevel();
       this.state = STATES.PLAYING;
-      this.levelClearTimer = 0;
     }
   }
 
@@ -496,6 +531,11 @@ class Game {
         if (this.state === STATES.PAUSED) UI.drawPause(ctx);
         break;
 
+      case STATES.SHOP:
+        UI.drawShop(ctx, this.stars, CONFIG.SKIN_ORDER, this.shopSelectedIdx,
+          this.ownedSkins, this.activeSkin, this.coinCount);
+        break;
+
       case STATES.LEVEL_CLEAR:
         UI.drawStars(ctx, this.stars);
         this._drawGame(ctx);
@@ -568,7 +608,7 @@ class Game {
     }
 
     // Player
-    if (this.player) this.player.draw(ctx);
+    if (this.player) this.player.draw(ctx, this.activeSkin);
 
     // Bomb ready aura
     if (this.player && this.player.bombReady) {

@@ -210,9 +210,9 @@ class Player {
   get top() { return this.y - this.height / 2; }
   get bottom() { return this.y + this.height / 2; }
 
-  draw(ctx) {
+  draw(ctx, skin = 'DEFAULT') {
     if (!this.visible) return;
-    ctx.drawImage(Sprites.player(), this.left, this.top);
+    ctx.drawImage(Sprites.playerSkin(skin), this.left, this.top);
   }
 }
 

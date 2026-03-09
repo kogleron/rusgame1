@@ -350,6 +350,115 @@ const UI = (() => {
     }
   }
 
+  // Shop screen
+  function drawShop(ctx, stars, skinOrder, selectedIdx, ownedSkins, activeSkin, coinCount) {
+    drawStars(ctx, stars);
+
+    // Dark overlay
+    ctx.fillStyle = 'rgba(0,0,15,0.88)';
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+    // Title
+    text(ctx, 'SHOP', CONFIG.WIDTH / 2, 52, { color: '#ffdd00', size: 28, shadow: '#664400' });
+
+    // Coin counter
+    ctx.fillStyle = '#ffdd00';
+    ctx.beginPath();
+    ctx.arc(CONFIG.WIDTH / 2 - 60, 92, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fffaaa';
+    ctx.beginPath();
+    ctx.arc(CONFIG.WIDTH / 2 - 63, 89, 3, 0, Math.PI * 2);
+    ctx.fill();
+    text(ctx, `${coinCount} COINS`, CONFIG.WIDTH / 2 + 10, 92, { color: '#ffdd00', size: 12 });
+
+    // Skin cards
+    const cardW = 152;
+    const cardH = 210;
+    const gap = 18;
+    const totalW = skinOrder.length * cardW + (skinOrder.length - 1) * gap;
+    const startX = (CONFIG.WIDTH - totalW) / 2;
+    const cardY = 128;
+
+    skinOrder.forEach((skinKey, i) => {
+      const cfg = CONFIG.SKINS[skinKey];
+      const bx = startX + i * (cardW + gap);
+      const selected = i === selectedIdx;
+      const owned = ownedSkins.has(skinKey);
+      const equipped = skinKey === activeSkin;
+
+      // Card background
+      ctx.fillStyle = selected ? cfg.color + '18' : '#07070f';
+      ctx.fillRect(bx, cardY, cardW, cardH);
+
+      // Card border
+      ctx.strokeStyle = equipped ? '#ffffff' : selected ? cfg.color : '#2a2a44';
+      ctx.lineWidth = equipped ? 3 : selected ? 2 : 1;
+      ctx.strokeRect(bx, cardY, cardW, cardH);
+
+      // EQUIPPED ribbon
+      if (equipped) {
+        ctx.fillStyle = '#ffffff22';
+        ctx.fillRect(bx + 1, cardY + 1, cardW - 2, 14);
+        text(ctx, '▶ EQUIPPED', bx + cardW / 2, cardY + 8, { color: '#ffffff', size: 7 });
+      }
+
+      // Ship preview
+      const sprite = Sprites.playerSkin(skinKey);
+      const pw = 48, ph = 36;
+      ctx.drawImage(sprite, bx + cardW / 2 - pw / 2, cardY + 28, pw, ph);
+
+      // Skin name
+      text(ctx, cfg.label, bx + cardW / 2, cardY + 88, { color: cfg.color, size: 9 });
+
+      // Description
+      text(ctx, cfg.desc, bx + cardW / 2, cardY + 106, { color: '#666688', size: 7 });
+
+      // Price / ownership
+      if (cfg.price === 0) {
+        text(ctx, 'FREE', bx + cardW / 2, cardY + 130, { color: '#00ff88', size: 9 });
+      } else if (owned) {
+        text(ctx, 'OWNED', bx + cardW / 2, cardY + 130, { color: '#888899', size: 8 });
+      } else {
+        // Coin icon + price
+        ctx.fillStyle = coinCount >= cfg.price ? '#ffdd00' : '#664422';
+        ctx.beginPath();
+        ctx.arc(bx + cardW / 2 - 20, cardY + 130, 5, 0, Math.PI * 2);
+        ctx.fill();
+        text(ctx, String(cfg.price), bx + cardW / 2, cardY + 130, {
+          color: coinCount >= cfg.price ? '#ffdd00' : '#774433',
+          size: 9,
+        });
+      }
+
+      // Action button
+      if (selected) {
+        let btnLabel, btnColor;
+        if (equipped) {
+          btnLabel = 'ACTIVE'; btnColor = '#444455';
+        } else if (owned) {
+          btnLabel = 'EQUIP ↵'; btnColor = '#00ff88';
+        } else if (coinCount >= cfg.price) {
+          btnLabel = 'BUY ↵'; btnColor = '#ffdd00';
+        } else {
+          btnLabel = 'NEED ' + (cfg.price - coinCount) + ' MORE'; btnColor = '#554433';
+        }
+        ctx.fillStyle = btnColor + '22';
+        ctx.fillRect(bx + 16, cardY + 168, cardW - 32, 28);
+        ctx.strokeStyle = btnColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 16, cardY + 168, cardW - 32, 28);
+        text(ctx, btnLabel, bx + cardW / 2, cardY + 182, { color: btnColor, size: 7 });
+      }
+    });
+
+    // Controls hint
+    text(ctx, '← →  SELECT      ENTER  BUY/EQUIP      SPACE  CONTINUE', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28, {
+      color: '#444466',
+      size: 7,
+    });
+  }
+
   // Stars background
   function createStars() {
     return Array.from({ length: CONFIG.STAR_COUNT }, () => ({
@@ -378,6 +487,7 @@ const UI = (() => {
     drawLevelClear,
     drawGameOver,
     drawLeaderboard,
+    drawShop,
     createStars,
     drawStars,
     text,

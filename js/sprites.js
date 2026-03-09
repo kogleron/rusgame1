@@ -216,6 +216,107 @@ const Sprites = (() => {
     ctx.fillRect(2, 9, 2, 3);
   }
 
+  // Ghost skin (32x24) — pale blue, wavy tail, glowing eyes
+  function drawPlayerGhost(ctx) {
+    const s = 2;
+    const body = [
+      [0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+      [1,0,0,0,1,1,1,1,1,1,1,1,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [0,1,0,1,0,0,0,0,0,0,0,0,1,0,1,0], // wavy ghost tail
+    ];
+    pixels(ctx, body, '#bbddff', s);
+    // Eye sockets
+    ctx.fillStyle = '#223366';
+    ctx.fillRect(5*s, 7*s, 2*s, 2*s);
+    ctx.fillRect(9*s, 7*s, 2*s, 2*s);
+    // Eye shine
+    ctx.fillStyle = '#eef8ff';
+    ctx.fillRect(5*s, 7*s, s, s);
+    ctx.fillRect(9*s, 7*s, s, s);
+    // Tip glow
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(7*s, 0, s, s);
+  }
+
+  // Fire skin (32x24) — yellow tip → orange → red base
+  function drawPlayerFire(ctx) {
+    const s = 2;
+    const tip = [
+      [0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+    ];
+    pixels(ctx, tip, '#ffee00', s);
+    const mid = [
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+    ];
+    pixels(ctx, mid, '#ff8800', s);
+    const base = [
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+      [1,0,0,0,1,1,1,1,1,1,1,1,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    ];
+    pixels(ctx, base, '#cc2200', s);
+  }
+
+  // Duck skin (32x24) — yellow body, orange beak, dark eye, red wing tips
+  function drawPlayerDuck(ctx) {
+    const s = 2;
+    const body = [
+      [0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+      [1,0,0,0,1,1,1,1,1,1,1,1,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    ];
+    pixels(ctx, body, '#ffdd00', s);
+    // Orange beak at nose tip
+    ctx.fillStyle = '#ff8800';
+    ctx.fillRect(5*s, 0, 5*s, s);
+    ctx.fillRect(6*s, s, 3*s, s);
+    // Red wing accents
+    ctx.fillStyle = '#ff4400';
+    ctx.fillRect(2*s, 8*s, 2*s, s);
+    ctx.fillRect(12*s, 8*s, 2*s, s);
+    // Dark eye
+    ctx.fillStyle = '#221100';
+    ctx.fillRect(6*s, 4*s, s, s);
+    // Eye highlight
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6*s, 4*s, 1, 1);
+  }
+
   // Super laser bullet (6x20)
   function drawSuperLaserBullet(ctx) {
     ctx.fillStyle = '#ff44ff';
@@ -270,6 +371,14 @@ const Sprites = (() => {
 
   return {
     player: () => get('player', 32, 24, drawPlayer),
+    playerSkin: (skin) => {
+      switch (skin) {
+        case 'GHOST': return get('playerGhost', 32, 24, drawPlayerGhost);
+        case 'FIRE':  return get('playerFire',  32, 24, drawPlayerFire);
+        case 'DUCK':  return get('playerDuck',  32, 24, drawPlayerDuck);
+        default:      return get('player',       32, 24, drawPlayer);
+      }
+    },
     enemyA: (frame) => get('enemyA' + frame, 32, 24, frame === 0 ? drawEnemyA0 : drawEnemyA1),
     enemyB: (frame) => get('enemyB' + frame, 28, 24, frame === 0 ? drawEnemyB0 : drawEnemyB1),
     enemyC: (frame) => get('enemyC' + frame, 24, 24, frame === 0 ? drawEnemyC0 : drawEnemyC1),
