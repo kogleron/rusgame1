@@ -39,6 +39,11 @@ class Game {
     this.coins = [];
     this.coinCount = 0;
 
+    // Combo
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.comboBanner = null;
+
     // Difficulty (0=Easy, 1=Normal, 2=Hard)
     this.difficultyMode = 1;
 
@@ -92,6 +97,9 @@ class Game {
     this.level = 1;
     this.coinCount = 0;
     this.upgradeDoubleGun = false;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.comboBanner = null;
     this._startLevel();
     this.state = STATES.PLAYING;
   }
@@ -108,6 +116,8 @@ class Game {
     this.powerupInterval = this._newPowerupInterval();
     this.bombBlast = null;
     this.coins = [];
+    this.comboCount = 0;
+    this.comboTimer = 0;
     this.bonusShip = null;
     this._resetBonusTimer();
     this._createShields();
@@ -164,6 +174,21 @@ class Game {
     this.bonusShipTimer = 0;
     this.bonusShipInterval = CONFIG.BONUS_SHIP_INTERVAL_MIN +
       Math.random() * (CONFIG.BONUS_SHIP_INTERVAL_MAX - CONFIG.BONUS_SHIP_INTERVAL_MIN);
+  }
+
+  _registerKill() {
+    this.comboCount++;
+    this.comboTimer = 0;
+  }
+
+  _flushCombo() {
+    if (this.comboCount >= 2) {
+      const coins = Math.floor(this.comboCount / 2);
+      this.coinCount += coins;
+      this.comboBanner = { count: this.comboCount, coins, life: 2200, totalLife: 2200 };
+    }
+    this.comboCount = 0;
+    this.comboTimer = 0;
   }
 
   _triggerGameOver() {
@@ -376,8 +401,21 @@ class Game {
     // Collisions
     this._checkCollisions();
 
+    // Combo timer
+    if (this.comboCount > 0) {
+      this.comboTimer += dt * 1000;
+      if (this.comboTimer >= CONFIG.COMBO_TIMEOUT) {
+        this._flushCombo();
+      }
+    }
+    if (this.comboBanner) {
+      this.comboBanner.life -= dt * 1000;
+      if (this.comboBanner.life <= 0) this.comboBanner = null;
+    }
+
     // Win condition
     if (this.enemyGrid.count === 0) {
+      this._flushCombo();
       this.state = STATES.LEVEL_CLEAR;
       this.levelClearTimer = 0;
       return;
@@ -391,6 +429,7 @@ class Game {
 
     // Player dead
     if (this.player.dead) {
+      this._flushCombo();
       // Spawn particles
       this.particles.push(...spawnParticles(
         this.player.x, this.player.y, CONFIG.PLAYER_COLOR, CONFIG.PARTICLE_COUNT_PLAYER
@@ -440,6 +479,7 @@ class Game {
           if (Math.random() < CONFIG.COIN_DROP_CHANCE) {
             this.coins.push(new Coin(enemy.x, enemy.y));
           }
+          this._registerKill();
         }
       }
 
@@ -455,6 +495,7 @@ class Game {
         this.scorePopups.push({ x: this.bonusShip.x, y: this.bonusShip.y, value: pts, life: 1200 });
         this.bonusShip.dead = true;
         this.bonusShip = null;
+        this._registerKill();
         continue;
       }
 
@@ -652,6 +693,41 @@ class Game {
       UI.text(ctx, label, sp.x, sp.y, {
         color: sp.color || '#ffdd00',
         size: 10,
+        alpha,
+      });
+    }
+
+    // Active combo indicator (shown once count reaches 2)
+    if (this.comboCount >= 2) {
+      const pulse = 0.75 + 0.25 * Math.sin(Date.now() * 0.012);
+      UI.text(ctx, `COMBO x${this.comboCount}`, CONFIG.WIDTH / 2, 64, {
+        color: '#ff88ff',
+        size: 11,
+        alpha: pulse,
+      });
+      // Countdown bar
+      const fill = 1 - this.comboTimer / CONFIG.COMBO_TIMEOUT;
+      const barW = 90;
+      const barX = CONFIG.WIDTH / 2 - barW / 2;
+      ctx.fillStyle = '#220022';
+      ctx.fillRect(barX, 73, barW, 3);
+      ctx.fillStyle = fill > 0.35 ? '#ff88ff' : '#ff4466';
+      ctx.fillRect(barX, 73, Math.max(0, barW * fill), 3);
+    }
+
+    // Combo end banner
+    if (this.comboBanner) {
+      const b = this.comboBanner;
+      const alpha = Math.min(1, b.life / 500);
+      UI.text(ctx, `COMBO x${b.count}`, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 60, {
+        color: '#ff88ff',
+        size: 20,
+        alpha,
+        shadow: '#440044',
+      });
+      UI.text(ctx, `+${b.coins} COINS`, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 28, {
+        color: '#ffdd00',
+        size: 14,
         alpha,
       });
     }

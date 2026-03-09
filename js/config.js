@@ -103,6 +103,9 @@ const CONFIG = {
   COIN_DROP_CHANCE: 0.4,        // 40% chance per enemy
   COIN_LIFE_BONUS_AT: 10,       // every 10 coins = +1 life
 
+  // Combo mechanic
+  COMBO_TIMEOUT: 2000,          // ms between kills to keep combo alive
+
   // Bomb super weapon
   BOMB_CHARGE_TIME: 5000,              // ms to fully charge
   BOMB_RADIUS: 360,                    // 60% of 600 (HEIGHT)
