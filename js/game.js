@@ -1,0 +1,449 @@
+'use strict';
+
+const STATES = {
+  MENU: 'MENU',
+  PLAYING: 'PLAYING',
+  PAUSED: 'PAUSED',
+  LEVEL_CLEAR: 'LEVEL_CLEAR',
+  GAME_OVER: 'GAME_OVER',
+  LEADERBOARD: 'LEADERBOARD',
+  NAME_ENTRY: 'NAME_ENTRY',
+};
+
+class Game {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.input = new InputManager();
+    this.state = STATES.MENU;
+    this.lastTime = 0;
+
+    // Game state
+    this.score = 0;
+    this.hiScore = 0;
+    this.level = 1;
+    this.player = null;
+    this.enemyGrid = null;
+    this.bullets = [];
+    this.shields = [];
+    this.bonusShip = null;
+    this.bonusShipTimer = 0;
+    this.bonusShipInterval = 0;
+    this.particles = [];
+    this.scorePopups = [];
+
+    // Difficulty (0=Easy, 1=Normal, 2=Hard)
+    this.difficultyMode = 1;
+
+    // UI state
+    this.stars = UI.createStars();
+    this.levelClearTimer = 0;
+    this.levelClearDelay = 2500;
+
+    // Name entry state
+    this.enteredName = '';
+    this.cursorBlink = true;
+    this.cursorTimer = 0;
+    this.nameEntryScore = 0;
+    this.nameEntryLevel = 0;
+
+    // Load hi score
+    const scores = UI.loadScores();
+    if (scores.length > 0) this.hiScore = scores[0].score;
+  }
+
+  start() {
+    this.lastTime = performance.now();
+    requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _loop(timestamp) {
+    let dt = (timestamp - this.lastTime) / 1000;
+    this.lastTime = timestamp;
+    // Cap dt to prevent huge jumps when tab is in background
+    if (dt > 0.05) dt = 0.05;
+
+    this._update(dt);
+    this._draw();
+    this.input.flush();
+
+    requestAnimationFrame((t) => this._loop(t));
+  }
+
+  // ─── State transitions ───────────────────────────────────────────────────────
+
+  _startGame() {
+    this.score = 0;
+    this.level = 1;
+    this._startLevel();
+    this.state = STATES.PLAYING;
+  }
+
+  _startLevel() {
+    this.player = new Player();
+    this.enemyGrid = new EnemyGrid(this.level, this.difficultyMode);
+    this.bullets = [];
+    this.particles = [];
+    this.scorePopups = [];
+    this.bonusShip = null;
+    this._resetBonusTimer();
+    this._createShields();
+  }
+
+  _createShields() {
+    this.shields = [];
+    const spacing = CONFIG.WIDTH / (CONFIG.SHIELD_COUNT + 1);
+    for (let i = 0; i < CONFIG.SHIELD_COUNT; i++) {
+      const x = spacing * (i + 1);
+      this.shields.push(new Shield(x, CONFIG.SHIELD_Y));
+    }
+  }
+
+  _resetBonusTimer() {
+    this.bonusShipTimer = 0;
+    this.bonusShipInterval = CONFIG.BONUS_SHIP_INTERVAL_MIN +
+      Math.random() * (CONFIG.BONUS_SHIP_INTERVAL_MAX - CONFIG.BONUS_SHIP_INTERVAL_MIN);
+  }
+
+  _triggerGameOver() {
+    this.state = STATES.GAME_OVER;
+    this.nameEntryScore = this.score;
+    this.nameEntryLevel = this.level;
+
+    if (this.score > this.hiScore) this.hiScore = this.score;
+
+    if (UI.isHighScore(this.score) && this.score > 0) {
+      this.state = STATES.NAME_ENTRY;
+      this.enteredName = '';
+    }
+  }
+
+  _submitName() {
+    const name = this.enteredName.padEnd(3, 'A');
+    UI.addScore(name, this.nameEntryScore, this.nameEntryLevel);
+    this.state = STATES.LEADERBOARD;
+  }
+
+  // ─── Update ───────────────────────────────────────────────────────────────────
+
+  _update(dt) {
+    switch (this.state) {
+      case STATES.MENU:       this._updateMenu(dt);      break;
+      case STATES.PLAYING:    this._updatePlaying(dt);   break;
+      case STATES.PAUSED:     this._updatePaused();      break;
+      case STATES.LEVEL_CLEAR: this._updateLevelClear(dt); break;
+      case STATES.GAME_OVER:  this._updateGameOver();    break;
+      case STATES.NAME_ENTRY: this._updateNameEntry(dt); break;
+      case STATES.LEADERBOARD: this._updateLeaderboard(); break;
+    }
+  }
+
+  _updateMenu() {
+    if (this.input.isJustPressed('ArrowLeft') || this.input.isJustPressed('KeyA')) {
+      this.difficultyMode = (this.difficultyMode - 1 + 3) % 3;
+    }
+    if (this.input.isJustPressed('ArrowRight') || this.input.isJustPressed('KeyD')) {
+      this.difficultyMode = (this.difficultyMode + 1) % 3;
+    }
+    if (this.input.isEnter()) {
+      this._startGame();
+    }
+  }
+
+  _updatePaused() {
+    if (this.input.isPause()) {
+      this.state = STATES.PLAYING;
+    }
+  }
+
+  _updateGameOver() {
+    if (this.input.isEnter()) {
+      this.state = STATES.LEADERBOARD;
+    }
+  }
+
+  _updateLeaderboard() {
+    if (this.input.isEnter()) {
+      this.state = STATES.MENU;
+    }
+  }
+
+  _updateLevelClear(dt) {
+    this.levelClearTimer += dt * 1000;
+    // Update particles during transition
+    this._updateParticles(dt);
+
+    if (this.levelClearTimer >= this.levelClearDelay) {
+      this.level++;
+      this._startLevel();
+      this.state = STATES.PLAYING;
+      this.levelClearTimer = 0;
+    }
+  }
+
+  _updateNameEntry(dt) {
+    // Cursor blink
+    this.cursorTimer += dt * 1000;
+    if (this.cursorTimer >= 500) {
+      this.cursorTimer = 0;
+      this.cursorBlink = !this.cursorBlink;
+    }
+
+    // Letter input
+    for (let code = 65; code <= 90; code++) {
+      const key = 'Key' + String.fromCharCode(code);
+      if (this.input.isJustPressed(key) && this.enteredName.length < 3) {
+        this.enteredName += String.fromCharCode(code);
+      }
+    }
+
+    // Backspace
+    if (this.input.isJustPressed('Backspace') && this.enteredName.length > 0) {
+      this.enteredName = this.enteredName.slice(0, -1);
+    }
+
+    // Submit
+    if (this.input.isEnter() && this.enteredName.length === 3) {
+      this._submitName();
+    }
+    if (this.input.isEnter() && this.enteredName.length === 0) {
+      // Skip with default name
+      this.enteredName = 'AAA';
+      this._submitName();
+    }
+  }
+
+  _updatePlaying(dt) {
+    // Pause
+    if (this.input.isPause()) {
+      this.state = STATES.PAUSED;
+      return;
+    }
+
+    // Player
+    this.player.update(dt, this.input);
+    if (this.input.isShoot()) {
+      const bullet = this.player.tryShoot();
+      if (bullet) this.bullets.push(bullet);
+    }
+
+    // Enemy grid
+    const enemyBullet = this.enemyGrid.update(dt);
+    if (enemyBullet) this.bullets.push(enemyBullet);
+
+    // Bullets
+    for (const b of this.bullets) b.update(dt);
+    this.bullets = this.bullets.filter(b => !b.dead);
+
+    // Bonus ship timer
+    this.bonusShipTimer += dt * 1000;
+    if (!this.bonusShip && this.bonusShipTimer >= this.bonusShipInterval) {
+      this.bonusShip = new BonusShip();
+      this._resetBonusTimer();
+    }
+    if (this.bonusShip) {
+      this.bonusShip.update(dt);
+      if (this.bonusShip.dead) this.bonusShip = null;
+    }
+
+    // Particles & score popups
+    this._updateParticles(dt);
+    this._updateScorePopups(dt);
+
+    // Collisions
+    this._checkCollisions();
+
+    // Win condition
+    if (this.enemyGrid.count === 0) {
+      this.state = STATES.LEVEL_CLEAR;
+      this.levelClearTimer = 0;
+      return;
+    }
+
+    // Enemies reached bottom or player
+    if (this.enemyGrid.hasReachedBottom()) {
+      this._triggerGameOver();
+      return;
+    }
+
+    // Player dead
+    if (this.player.dead) {
+      // Spawn particles
+      this.particles.push(...spawnParticles(
+        this.player.x, this.player.y, CONFIG.PLAYER_COLOR, CONFIG.PARTICLE_COUNT_PLAYER
+      ));
+      this._triggerGameOver();
+    }
+  }
+
+  _updateParticles(dt) {
+    for (const p of this.particles) p.update(dt);
+    this.particles = this.particles.filter(p => !p.dead);
+  }
+
+  _updateScorePopups(dt) {
+    for (const sp of this.scorePopups) {
+      sp.y -= 40 * dt;
+      sp.life -= dt * 1000;
+    }
+    this.scorePopups = this.scorePopups.filter(sp => sp.life > 0);
+  }
+
+  // ─── Collision Detection ──────────────────────────────────────────────────────
+
+  _aabb(a, b) {
+    return a.left < b.right && a.right > b.left &&
+           a.top < b.bottom && a.bottom > b.top;
+  }
+
+  _checkCollisions() {
+    const playerBullets = this.bullets.filter(b => b.isPlayer);
+    const enemyBullets = this.bullets.filter(b => !b.isPlayer);
+
+    // Player bullets vs enemies
+    for (const bullet of playerBullets) {
+      if (bullet.dead) continue;
+
+      // vs enemies
+      for (const enemy of this.enemyGrid.alive) {
+        if (this._aabb(bullet, enemy)) {
+          bullet.dead = true;
+          enemy.dead = true;
+          this.score += enemy.points;
+          if (this.score > this.hiScore) this.hiScore = this.score;
+          this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+          this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
+          break;
+        }
+      }
+
+      if (bullet.dead) continue;
+
+      // vs bonus ship
+      if (this.bonusShip && this._aabb(bullet, this.bonusShip)) {
+        bullet.dead = true;
+        const pts = this.bonusShip.points;
+        this.score += pts;
+        if (this.score > this.hiScore) this.hiScore = this.score;
+        this.particles.push(...spawnParticles(this.bonusShip.x, this.bonusShip.y, CONFIG.BONUS_SHIP_COLOR, 12));
+        this.scorePopups.push({ x: this.bonusShip.x, y: this.bonusShip.y, value: pts, life: 1200 });
+        this.bonusShip.dead = true;
+        this.bonusShip = null;
+        continue;
+      }
+
+      // vs shields
+      for (const shield of this.shields) {
+        if (shield.checkBulletHit(bullet)) {
+          bullet.dead = true;
+          break;
+        }
+      }
+    }
+
+    // Enemy bullets vs player
+    for (const bullet of enemyBullets) {
+      if (bullet.dead) continue;
+
+      if (this._aabb(bullet, this.player)) {
+        bullet.dead = true;
+        const wasHit = this.player.hit();
+        if (wasHit) {
+          this.particles.push(...spawnParticles(this.player.x, this.player.y, CONFIG.PLAYER_COLOR, 6));
+        }
+        continue;
+      }
+
+      // vs shields
+      for (const shield of this.shields) {
+        if (shield.checkBulletHit(bullet)) {
+          bullet.dead = true;
+          break;
+        }
+      }
+    }
+
+    // Enemies vs shields (when they overlap)
+    for (const enemy of this.enemyGrid.alive) {
+      for (const shield of this.shields) {
+        if (this._aabb(enemy, shield)) {
+          // Erode shield pixels where enemy overlaps
+          const relX = Math.floor(enemy.x - shield.left);
+          const relY = Math.floor(enemy.bottom - shield.top);
+          shield._erode(relX, Math.min(relY, shield.height - 1), 6);
+        }
+      }
+    }
+  }
+
+  // ─── Draw ─────────────────────────────────────────────────────────────────────
+
+  _draw() {
+    const ctx = this.ctx;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+    switch (this.state) {
+      case STATES.MENU:
+        UI.drawMenu(ctx, this.stars, Date.now(), this.difficultyMode);
+        break;
+
+      case STATES.PLAYING:
+      case STATES.PAUSED:
+        UI.drawStars(ctx, this.stars);
+        this._drawGame(ctx);
+        UI.drawHUD(ctx, this.score, this.player.lives, this.level, this.hiScore);
+        if (this.state === STATES.PAUSED) UI.drawPause(ctx);
+        break;
+
+      case STATES.LEVEL_CLEAR:
+        UI.drawStars(ctx, this.stars);
+        this._drawGame(ctx);
+        UI.drawHUD(ctx, this.score, this.player ? this.player.lives : 0, this.level, this.hiScore);
+        UI.drawLevelClear(ctx, this.level + 1, this.levelClearTimer);
+        break;
+
+      case STATES.GAME_OVER:
+        UI.drawGameOver(ctx, this.nameEntryScore, this.stars, false, '', false);
+        break;
+
+      case STATES.NAME_ENTRY:
+        UI.drawGameOver(ctx, this.nameEntryScore, this.stars, true, this.enteredName, this.cursorBlink);
+        break;
+
+      case STATES.LEADERBOARD:
+        UI.drawLeaderboard(ctx, UI.loadScores(), this.stars);
+        break;
+    }
+  }
+
+  _drawGame(ctx) {
+    // Shields
+    for (const shield of this.shields) shield.draw(ctx);
+
+    // Enemies
+    this.enemyGrid.draw(ctx);
+
+    // Bonus ship
+    if (this.bonusShip) this.bonusShip.draw(ctx);
+
+    // Player
+    if (this.player) this.player.draw(ctx);
+
+    // Bullets
+    for (const b of this.bullets) b.draw(ctx);
+
+    // Particles
+    for (const p of this.particles) p.draw(ctx);
+
+    // Score popups
+    for (const sp of this.scorePopups) {
+      const alpha = Math.min(1, sp.life / 400);
+      UI.text(ctx, '+' + sp.value, sp.x, sp.y, {
+        color: '#ffdd00',
+        size: 10,
+        alpha,
+      });
+    }
+  }
+}

@@ -1,0 +1,89 @@
+'use strict';
+
+const CONFIG = {
+  // Canvas
+  WIDTH: 800,
+  HEIGHT: 600,
+
+  // Player
+  PLAYER_SPEED: 220,
+  PLAYER_BULLET_COOLDOWN: 300,
+  PLAYER_LIVES: 3,
+  PLAYER_INVINCIBILITY_DURATION: 2000,
+  PLAYER_Y: 540,
+  PLAYER_COLOR: '#00ff88',
+
+  // Enemy grid
+  ENEMY_COLS: 11,
+  ENEMY_ROWS: 5,
+  ENEMY_START_X: 60,
+  ENEMY_START_Y: 80,
+  ENEMY_SPACING_X: 60,
+  ENEMY_SPACING_Y: 50,
+  ENEMY_STEP_DOWN: 20,
+  ENEMY_BASE_SPEED: 60,       // px/sec horizontal
+  ENEMY_ANIM_INTERVAL: 500,   // ms between animation frames
+
+  // Enemy bullets
+  ENEMY_BULLET_SPEED: 200,
+  ENEMY_SHOOT_INTERVAL_BASE: 1500, // ms base interval
+
+  // Enemy types
+  ENEMY_TYPES: {
+    C: { rows: [0],      points: 40, color: '#cc44ff', width: 24, height: 24 },
+    B: { rows: [1, 2],   points: 20, color: '#ff9900', width: 28, height: 24 },
+    A: { rows: [3, 4],   points: 10, color: '#ff4466', width: 32, height: 24 },
+  },
+
+  // Bonus ship
+  BONUS_SHIP_INTERVAL_MIN: 25000,
+  BONUS_SHIP_INTERVAL_MAX: 30000,
+  BONUS_SHIP_SPEED: 150,
+  BONUS_SHIP_Y: 50,
+  BONUS_SHIP_POINTS: [50, 100, 150, 300],
+  BONUS_SHIP_COLOR: '#ffdd00',
+
+  // Bullets
+  PLAYER_BULLET_SPEED: 500,
+  PLAYER_BULLET_COLOR: '#00ffff',
+  ENEMY_BULLET_COLOR: '#ff4444',
+
+  // Shields
+  SHIELD_COUNT: 4,
+  SHIELD_Y: 460,
+  SHIELD_WIDTH: 64,
+  SHIELD_HEIGHT: 48,
+  SHIELD_COLOR: '#00ff88',
+  SHIELD_HIT_RADIUS: 4,
+
+  // Particles
+  PARTICLE_COUNT_ENEMY: 8,
+  PARTICLE_COUNT_PLAYER: 12,
+  PARTICLE_LIFETIME: 600,
+  PARTICLE_SPEED_MIN: 40,
+  PARTICLE_SPEED_MAX: 120,
+
+  // Stars background
+  STAR_COUNT: 100,
+
+  // Per-wave difficulty scaling
+  DIFFICULTY: [
+    { level: 1, speedMult: 1.0, shootInterval: 1500 },
+    { level: 2, speedMult: 1.3, shootInterval: 1200 },
+    { level: 3, speedMult: 1.6, shootInterval: 1000 },
+    { level: 4, speedMult: 2.0, shootInterval: 800  },
+    { level: 5, speedMult: 2.5, shootInterval: 600  },
+    { level: 6, speedMult: 3.0, shootInterval: 500  },
+  ],
+
+  // Global difficulty modes (selected in menu)
+  DIFFICULTY_MODES: [
+    { name: 'EASY',   color: '#00ff88', speedScale: 0.6,  shootScale: 1.8 },
+    { name: 'NORMAL', color: '#ffdd00', speedScale: 1.0,  shootScale: 1.0 },
+    { name: 'HARD',   color: '#ff4466', speedScale: 1.7,  shootScale: 0.5 },
+  ],
+
+  // Leaderboard
+  LEADERBOARD_KEY: 'galaxy_invasion_scores',
+  LEADERBOARD_MAX: 10,
+};

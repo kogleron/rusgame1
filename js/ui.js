@@ -1,0 +1,328 @@
+'use strict';
+
+const UI = (() => {
+  // Leaderboard helpers
+  function loadScores() {
+    try {
+      const data = localStorage.getItem(CONFIG.LEADERBOARD_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveScores(scores) {
+    try {
+      localStorage.setItem(CONFIG.LEADERBOARD_KEY, JSON.stringify(scores));
+    } catch (e) {}
+  }
+
+  function addScore(name, score, level) {
+    const scores = loadScores();
+    scores.push({
+      name: name.toUpperCase().slice(0, 3),
+      score,
+      level,
+      date: new Date().toLocaleDateString(),
+    });
+    scores.sort((a, b) => b.score - a.score);
+    const top = scores.slice(0, CONFIG.LEADERBOARD_MAX);
+    saveScores(top);
+    return top;
+  }
+
+  function isHighScore(score) {
+    const scores = loadScores();
+    if (scores.length < CONFIG.LEADERBOARD_MAX) return true;
+    return score > scores[scores.length - 1].score;
+  }
+
+  // Drawing helpers
+  function text(ctx, str, x, y, options = {}) {
+    const {
+      color = '#ffffff',
+      size = 16,
+      align = 'center',
+      alpha = 1,
+      shadow = null,
+    } = options;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `${size}px 'Press Start 2P', monospace`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+
+    if (shadow) {
+      ctx.fillStyle = shadow;
+      ctx.fillText(str, x + 2, y + 2);
+    }
+
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+
+  // HUD
+  function drawHUD(ctx, score, lives, level, hiScore) {
+    // Score
+    text(ctx, 'SCORE', 120, 16, { color: '#aaaaaa', size: 10 });
+    text(ctx, String(score).padStart(6, '0'), 120, 32, { color: '#ffffff', size: 14 });
+
+    // Hi-score
+    text(ctx, 'HI-SCORE', CONFIG.WIDTH / 2, 16, { color: '#aaaaaa', size: 10 });
+    text(ctx, String(hiScore).padStart(6, '0'), CONFIG.WIDTH / 2, 32, { color: '#ffdd00', size: 14 });
+
+    // Level
+    text(ctx, 'LEVEL', CONFIG.WIDTH - 120, 16, { color: '#aaaaaa', size: 10 });
+    text(ctx, String(level), CONFIG.WIDTH - 120, 32, { color: '#00ff88', size: 14 });
+
+    // Lives
+    const playerSprite = Sprites.player();
+    for (let i = 0; i < lives; i++) {
+      ctx.drawImage(playerSprite, 20 + i * 36, CONFIG.HEIGHT - 30, 24, 18);
+    }
+    text(ctx, `${lives}×`, 12, CONFIG.HEIGHT - 20, { color: '#aaaaaa', size: 10, align: 'left' });
+
+    // Bottom line
+    ctx.fillStyle = '#00ff8844';
+    ctx.fillRect(0, CONFIG.HEIGHT - 40, CONFIG.WIDTH, 1);
+  }
+
+  // Main menu
+  function drawMenu(ctx, stars, time, diffMode) {
+    drawStars(ctx, stars);
+
+    // Title
+    text(ctx, 'GALAXY', CONFIG.WIDTH / 2, 105, {
+      color: '#00ff88',
+      size: 44,
+      shadow: '#004422',
+    });
+    text(ctx, 'INVASION', CONFIG.WIDTH / 2, 158, {
+      color: '#00ff88',
+      size: 44,
+      shadow: '#004422',
+    });
+
+    // Difficulty selector
+    text(ctx, 'SELECT DIFFICULTY', CONFIG.WIDTH / 2, 218, { color: '#888888', size: 9 });
+
+    const modes = CONFIG.DIFFICULTY_MODES;
+    const boxW = 160, boxH = 58, gap = 18;
+    const totalW = modes.length * boxW + (modes.length - 1) * gap;
+    const startX = CONFIG.WIDTH / 2 - totalW / 2;
+
+    modes.forEach((mode, i) => {
+      const bx = startX + i * (boxW + gap);
+      const by = 235;
+      const selected = i === diffMode;
+
+      // Box background
+      if (selected) {
+        ctx.fillStyle = mode.color + '22';
+        ctx.fillRect(bx, by, boxW, boxH);
+      }
+
+      // Box border
+      ctx.strokeStyle = selected ? mode.color : '#333333';
+      ctx.lineWidth = selected ? 3 : 1;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      // Label
+      text(ctx, mode.name, bx + boxW / 2, by + boxH / 2, {
+        color: selected ? mode.color : '#555555',
+        size: 14,
+      });
+    });
+
+    text(ctx, '\u2190 \u2192  TO SELECT', CONFIG.WIDTH / 2, 312, { color: '#555555', size: 8 });
+
+    // Enemy showcase
+    const centerX = CONFIG.WIDTH / 2;
+    const frame = Math.floor(time / 500) % 2;
+
+    const rows = [
+      { sprite: Sprites.enemyC(frame), y: 363, label: '= 40 PTS' },
+      { sprite: Sprites.enemyB(frame), y: 398, label: '= 20 PTS' },
+      { sprite: Sprites.enemyA(frame), y: 433, label: '= 10 PTS' },
+      { sprite: Sprites.bonusShip(),   y: 468, label: '= ??? PTS' },
+    ];
+
+    for (const row of rows) {
+      ctx.drawImage(row.sprite, centerX - 130, row.y - 11);
+      text(ctx, row.label, centerX - 58, row.y, { color: '#888888', size: 9, align: 'left' });
+    }
+
+    // Press Enter blink
+    const blink = Math.floor(time / 500) % 2 === 0;
+    if (blink) {
+      text(ctx, 'PRESS ENTER TO START', CONFIG.WIDTH / 2, 520, {
+        color: '#ffdd00',
+        size: 12,
+      });
+    }
+
+    text(ctx, 'A/D: MOVE   SPACE: FIRE   P: PAUSE', CONFIG.WIDTH / 2, 560, {
+      color: '#444444',
+      size: 8,
+    });
+  }
+
+  // Pause overlay
+  function drawPause(ctx) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+    text(ctx, 'PAUSED', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 20, {
+      color: '#ffdd00',
+      size: 32,
+    });
+    text(ctx, 'PRESS P TO RESUME', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 30, {
+      color: '#aaaaaa',
+      size: 12,
+    });
+  }
+
+  // Level clear
+  function drawLevelClear(ctx, level, timer) {
+    const alpha = Math.min(1, timer / 500);
+    ctx.fillStyle = `rgba(0,0,0,${alpha * 0.5})`;
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+    text(ctx, 'WAVE CLEARED!', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 30, {
+      color: '#00ff88',
+      size: 24,
+      alpha,
+    });
+    text(ctx, `NEXT LEVEL: ${level}`, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 20, {
+      color: '#ffdd00',
+      size: 18,
+      alpha,
+    });
+  }
+
+  // Game over screen
+  function drawGameOver(ctx, score, stars, isNew, enteredName, cursorBlink) {
+    drawStars(ctx, stars);
+
+    text(ctx, 'GAME OVER', CONFIG.WIDTH / 2, 180, {
+      color: '#ff4466',
+      size: 40,
+      shadow: '#660022',
+    });
+
+    text(ctx, `SCORE: ${String(score).padStart(6, '0')}`, CONFIG.WIDTH / 2, 270, {
+      color: '#ffffff',
+      size: 18,
+    });
+
+    if (isNew) {
+      text(ctx, 'NEW HIGH SCORE!', CONFIG.WIDTH / 2, 330, {
+        color: '#ffdd00',
+        size: 14,
+      });
+      text(ctx, 'ENTER YOUR NAME:', CONFIG.WIDTH / 2, 370, {
+        color: '#aaaaaa',
+        size: 12,
+      });
+
+      // Name entry boxes
+      const chars = (enteredName + '___').slice(0, 3).split('');
+      const boxW = 40, boxH = 50, gap = 16;
+      const startX = CONFIG.WIDTH / 2 - (boxW * 3 + gap * 2) / 2;
+
+      chars.forEach((ch, i) => {
+        const bx = startX + i * (boxW + gap);
+        const isCursor = i === enteredName.length && cursorBlink;
+
+        ctx.strokeStyle = isCursor ? '#ffdd00' : '#444444';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, 395, boxW, boxH);
+
+        if (ch !== '_') {
+          text(ctx, ch, bx + boxW / 2, 420, { color: '#ffffff', size: 20 });
+        } else if (i === enteredName.length && cursorBlink) {
+          ctx.fillStyle = '#ffdd00';
+          ctx.fillRect(bx + 8, 435, 24, 3);
+        }
+      });
+    } else {
+      text(ctx, 'PRESS ENTER TO CONTINUE', CONFIG.WIDTH / 2, 380, {
+        color: '#aaaaaa',
+        size: 10,
+      });
+    }
+  }
+
+  // Leaderboard
+  function drawLeaderboard(ctx, scores, stars) {
+    drawStars(ctx, stars);
+
+    text(ctx, 'HIGH SCORES', CONFIG.WIDTH / 2, 60, {
+      color: '#ffdd00',
+      size: 20,
+    });
+
+    ctx.fillStyle = '#333333';
+    ctx.fillRect(100, 90, CONFIG.WIDTH - 200, 2);
+
+    const top = scores.slice(0, 10);
+    top.forEach((entry, i) => {
+      const y = 130 + i * 38;
+      const rank = i + 1;
+      const rankColor = rank === 1 ? '#ffdd00' : rank === 2 ? '#cccccc' : rank === 3 ? '#ff9900' : '#666666';
+
+      text(ctx, `${rank}.`, 130, y, { color: rankColor, size: 12, align: 'left' });
+      text(ctx, entry.name, 185, y, { color: '#ffffff', size: 12, align: 'left' });
+      text(ctx, String(entry.score).padStart(6, '0'), CONFIG.WIDTH / 2 + 20, y, { color: '#00ff88', size: 12 });
+      text(ctx, `LVL ${entry.level}`, CONFIG.WIDTH - 180, y, { color: '#aaaaaa', size: 10, align: 'left' });
+      text(ctx, entry.date, CONFIG.WIDTH - 80, y, { color: '#444444', size: 8, align: 'right' });
+    });
+
+    if (top.length === 0) {
+      text(ctx, 'NO SCORES YET', CONFIG.WIDTH / 2, 300, { color: '#444444', size: 14 });
+    }
+
+    const blink = Math.floor(Date.now() / 600) % 2 === 0;
+    if (blink) {
+      text(ctx, 'PRESS ENTER TO PLAY', CONFIG.WIDTH / 2, 530, { color: '#aaaaaa', size: 10 });
+    }
+  }
+
+  // Stars background
+  function createStars() {
+    return Array.from({ length: CONFIG.STAR_COUNT }, () => ({
+      x: Math.random() * CONFIG.WIDTH,
+      y: Math.random() * CONFIG.HEIGHT,
+      size: Math.random() < 0.1 ? 2 : 1,
+      brightness: 0.3 + Math.random() * 0.7,
+      twinkleSpeed: 1 + Math.random() * 3,
+      twinkleOffset: Math.random() * Math.PI * 2,
+    }));
+  }
+
+  function drawStars(ctx, stars) {
+    const t = Date.now() / 1000;
+    for (const star of stars) {
+      const alpha = star.brightness * (0.5 + 0.5 * Math.sin(t * star.twinkleSpeed + star.twinkleOffset));
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.fillRect(star.x, star.y, star.size, star.size);
+    }
+  }
+
+  return {
+    drawHUD,
+    drawMenu,
+    drawPause,
+    drawLevelClear,
+    drawGameOver,
+    drawLeaderboard,
+    createStars,
+    drawStars,
+    text,
+    loadScores,
+    saveScores,
+    addScore,
+    isHighScore,
+  };
+})();

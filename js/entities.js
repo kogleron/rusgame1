@@ -1,0 +1,476 @@
+'use strict';
+
+// ─── Bullet ──────────────────────────────────────────────────────────────────
+class Bullet {
+  constructor(x, y, vy, isPlayer) {
+    this.x = x;
+    this.y = y;
+    this.vy = vy;
+    this.isPlayer = isPlayer;
+    this.width = 4;
+    this.height = isPlayer ? 14 : 12;
+    this.dead = false;
+  }
+
+  update(dt) {
+    this.y += this.vy * dt;
+    if (this.y < -20 || this.y > CONFIG.HEIGHT + 20) {
+      this.dead = true;
+    }
+  }
+
+  get left()   { return this.x - this.width / 2; }
+  get right()  { return this.x + this.width / 2; }
+  get top()    { return this.y; }
+  get bottom() { return this.y + this.height; }
+
+  draw(ctx) {
+    const sprite = this.isPlayer ? Sprites.playerBullet() : Sprites.enemyBullet();
+    ctx.drawImage(sprite, this.x - this.width / 2, this.y);
+  }
+}
+
+// ─── Particle ─────────────────────────────────────────────────────────────────
+class Particle {
+  constructor(x, y, color) {
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    const angle = Math.random() * Math.PI * 2;
+    const speed = CONFIG.PARTICLE_SPEED_MIN + Math.random() * (CONFIG.PARTICLE_SPEED_MAX - CONFIG.PARTICLE_SPEED_MIN);
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.lifetime = CONFIG.PARTICLE_LIFETIME;
+    this.age = 0;
+    this.size = 2 + Math.random() * 3;
+    this.dead = false;
+  }
+
+  update(dt) {
+    this.age += dt * 1000;
+    if (this.age >= this.lifetime) {
+      this.dead = true;
+      return;
+    }
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.vy += 60 * dt; // slight gravity
+  }
+
+  draw(ctx) {
+    const alpha = 1 - this.age / this.lifetime;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = this.color;
+    ctx.fillRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function spawnParticles(x, y, color, count) {
+  const particles = [];
+  for (let i = 0; i < count; i++) {
+    particles.push(new Particle(x, y, color));
+  }
+  return particles;
+}
+
+// ─── Player ───────────────────────────────────────────────────────────────────
+class Player {
+  constructor() {
+    this.width = 32;
+    this.height = 24;
+    this.x = CONFIG.WIDTH / 2;
+    this.y = CONFIG.PLAYER_Y;
+    this.lives = CONFIG.PLAYER_LIVES;
+    this.shootCooldown = 0;
+    this.invincible = false;
+    this.invincibleTimer = 0;
+    this.blinkTimer = 0;
+    this.visible = true;
+    this.dead = false;
+  }
+
+  update(dt, input) {
+    // Movement
+    if (input.isLeft()) {
+      this.x -= CONFIG.PLAYER_SPEED * dt;
+    }
+    if (input.isRight()) {
+      this.x += CONFIG.PLAYER_SPEED * dt;
+    }
+    this.x = Math.max(this.width / 2, Math.min(CONFIG.WIDTH - this.width / 2, this.x));
+
+    // Shoot cooldown
+    if (this.shootCooldown > 0) {
+      this.shootCooldown -= dt * 1000;
+    }
+
+    // Invincibility blink
+    if (this.invincible) {
+      this.invincibleTimer -= dt * 1000;
+      this.blinkTimer -= dt * 1000;
+      if (this.blinkTimer <= 0) {
+        this.visible = !this.visible;
+        this.blinkTimer = 100;
+      }
+      if (this.invincibleTimer <= 0) {
+        this.invincible = false;
+        this.visible = true;
+      }
+    }
+  }
+
+  tryShoot() {
+    if (this.shootCooldown <= 0) {
+      this.shootCooldown = CONFIG.PLAYER_BULLET_COOLDOWN;
+      return new Bullet(this.x, this.y - this.height / 2, -CONFIG.PLAYER_BULLET_SPEED, true);
+    }
+    return null;
+  }
+
+  hit() {
+    if (this.invincible) return false;
+    this.lives--;
+    this.invincible = true;
+    this.invincibleTimer = CONFIG.PLAYER_INVINCIBILITY_DURATION;
+    this.blinkTimer = 100;
+    if (this.lives <= 0) {
+      this.dead = true;
+    }
+    return true;
+  }
+
+  get left() { return this.x - this.width / 2; }
+  get right() { return this.x + this.width / 2; }
+  get top() { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  draw(ctx) {
+    if (!this.visible) return;
+    ctx.drawImage(Sprites.player(), this.left, this.top);
+  }
+}
+
+// ─── Enemy ────────────────────────────────────────────────────────────────────
+class Enemy {
+  constructor(col, row, type, gridX, gridY) {
+    this.col = col;
+    this.row = row;
+    this.type = type; // 'A', 'B', 'C'
+    this.gridX = gridX; // position within grid
+    this.gridY = gridY;
+    this.dead = false;
+    this.frame = 0;
+
+    const typeData = CONFIG.ENEMY_TYPES[type];
+    this.width = typeData.width;
+    this.height = typeData.height;
+    this.points = typeData.points;
+    this.color = typeData.color;
+  }
+
+  // World position comes from the grid
+  get x() { return this.gridX; }
+  get y() { return this.gridY; }
+  get left() { return this.x - this.width / 2; }
+  get right() { return this.x + this.width / 2; }
+  get top() { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  draw(ctx) {
+    let sprite;
+    switch (this.type) {
+      case 'A': sprite = Sprites.enemyA(this.frame); break;
+      case 'B': sprite = Sprites.enemyB(this.frame); break;
+      case 'C': sprite = Sprites.enemyC(this.frame); break;
+    }
+    ctx.drawImage(sprite, this.left, this.top);
+  }
+}
+
+// ─── EnemyGrid ────────────────────────────────────────────────────────────────
+class EnemyGrid {
+  constructor(level, diffMode = 1) {
+    this.enemies = [];
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.direction = 1; // 1 = right, -1 = left
+    this.animTimer = 0;
+    this.animFrame = 0;
+    this.shootTimer = 0;
+    this.level = level;
+
+    const diff = CONFIG.DIFFICULTY[Math.min(level - 1, CONFIG.DIFFICULTY.length - 1)];
+    const mode = CONFIG.DIFFICULTY_MODES[diffMode];
+    this.speedMult = diff.speedMult * mode.speedScale;
+    this.shootInterval = diff.shootInterval * mode.shootScale;
+
+    this._buildGrid();
+  }
+
+  _buildGrid() {
+    this.enemies = [];
+    for (let row = 0; row < CONFIG.ENEMY_ROWS; row++) {
+      for (let col = 0; col < CONFIG.ENEMY_COLS; col++) {
+        let type;
+        if (row === 0) type = 'C';
+        else if (row <= 2) type = 'B';
+        else type = 'A';
+
+        const gx = CONFIG.ENEMY_START_X + col * CONFIG.ENEMY_SPACING_X;
+        const gy = CONFIG.ENEMY_START_Y + row * CONFIG.ENEMY_SPACING_Y;
+        this.enemies.push(new Enemy(col, row, type, gx, gy));
+      }
+    }
+  }
+
+  get alive() {
+    return this.enemies.filter(e => !e.dead);
+  }
+
+  get count() {
+    return this.alive.length;
+  }
+
+  _speedForCount(count) {
+    // More enemies killed = faster
+    const total = CONFIG.ENEMY_ROWS * CONFIG.ENEMY_COLS;
+    const ratio = 1 - count / total;
+    return CONFIG.ENEMY_BASE_SPEED * this.speedMult * (1 + ratio * 2.5);
+  }
+
+  update(dt) {
+    const alive = this.alive;
+    if (alive.length === 0) return;
+
+    const speed = this._speedForCount(alive.length);
+
+    // Animation
+    this.animTimer += dt * 1000;
+    if (this.animTimer >= CONFIG.ENEMY_ANIM_INTERVAL) {
+      this.animTimer = 0;
+      this.animFrame = 1 - this.animFrame;
+      alive.forEach(e => e.frame = this.animFrame);
+    }
+
+    // Horizontal movement
+    this.offsetX += speed * this.direction * dt;
+
+    // Check bounds
+    let minX = Infinity, maxX = -Infinity;
+    for (const e of alive) {
+      const wx = e.col * CONFIG.ENEMY_SPACING_X + CONFIG.ENEMY_START_X + this.offsetX;
+      minX = Math.min(minX, wx - e.width / 2);
+      maxX = Math.max(maxX, wx + e.width / 2);
+    }
+
+    if (this.direction === 1 && maxX >= CONFIG.WIDTH - 10) {
+      this.direction = -1;
+      this.offsetY += CONFIG.ENEMY_STEP_DOWN;
+    } else if (this.direction === -1 && minX <= 10) {
+      this.direction = 1;
+      this.offsetY += CONFIG.ENEMY_STEP_DOWN;
+    }
+
+    // Update enemy world positions
+    for (const e of alive) {
+      e.gridX = e.col * CONFIG.ENEMY_SPACING_X + CONFIG.ENEMY_START_X + this.offsetX;
+      e.gridY = e.row * CONFIG.ENEMY_SPACING_Y + CONFIG.ENEMY_START_Y + this.offsetY;
+    }
+
+    // Shooting
+    this.shootTimer += dt * 1000;
+    if (this.shootTimer >= this.shootInterval) {
+      this.shootTimer = 0;
+      const bullet = this._shoot(alive);
+      if (bullet) return bullet;
+    }
+
+    return null;
+  }
+
+  _shoot(alive) {
+    // Find bottom enemies per column
+    const bottomMap = new Map();
+    for (const e of alive) {
+      if (!bottomMap.has(e.col) || e.row > bottomMap.get(e.col).row) {
+        bottomMap.set(e.col, e);
+      }
+    }
+    const candidates = [...bottomMap.values()];
+    if (candidates.length === 0) return null;
+    const shooter = candidates[Math.floor(Math.random() * candidates.length)];
+    return new Bullet(shooter.x, shooter.bottom, CONFIG.ENEMY_BULLET_SPEED, false);
+  }
+
+  hasReachedBottom() {
+    return this.alive.some(e => e.bottom >= CONFIG.SHIELD_Y - 10);
+  }
+
+  draw(ctx) {
+    for (const e of this.alive) {
+      e.draw(ctx);
+    }
+  }
+}
+
+// ─── Shield ───────────────────────────────────────────────────────────────────
+class Shield {
+  constructor(x, y) {
+    this.x = x; // center x
+    this.y = y; // top y
+    this.width = CONFIG.SHIELD_WIDTH;
+    this.height = CONFIG.SHIELD_HEIGHT;
+
+    // Pixel mask: 1 = solid, 0 = destroyed
+    this.mask = new Uint8Array(this.width * this.height);
+    this._initMask();
+    this._canvas = null;
+    this._dirty = true;
+  }
+
+  _initMask() {
+    // Use the shield base sprite shape to init the mask
+    // Rows 0-17: full wide, rows 18-23: sides only (notch at bottom)
+    const w = this.width;
+    const h = this.height;
+
+    for (let row = 0; row < h; row++) {
+      for (let col = 0; col < w; col++) {
+        let solid = false;
+        if (row < 18) {
+          // Rounded top
+          const margin = Math.max(0, 4 - row) * 2;
+          solid = col >= margin && col < w - margin;
+        } else {
+          // Bottom notch
+          const notchStart = Math.floor(w * 0.25);
+          const notchEnd = Math.floor(w * 0.75);
+          const notchDepth = row - 18;
+          if (notchDepth <= 5) {
+            solid = col < notchStart - notchDepth || col >= notchEnd + notchDepth;
+          } else {
+            solid = false;
+          }
+        }
+        this.mask[row * w + col] = solid ? 1 : 0;
+      }
+    }
+  }
+
+  _rebuildCanvas() {
+    if (!this._canvas) {
+      this._canvas = new OffscreenCanvas(this.width, this.height);
+    }
+    const ctx = this._canvas.getContext('2d');
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    const imageData = ctx.createImageData(this.width, this.height);
+    const data = imageData.data;
+
+    // Parse shield color
+    const r = 0x00, g = 0xff, b = 0x88;
+
+    for (let i = 0; i < this.mask.length; i++) {
+      if (this.mask[i]) {
+        data[i * 4 + 0] = r;
+        data[i * 4 + 1] = g;
+        data[i * 4 + 2] = b;
+        data[i * 4 + 3] = 255;
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+    this._dirty = false;
+  }
+
+  // Returns true if bullet hit shield
+  checkBulletHit(bullet) {
+    const bx = bullet.x - this.x + this.width / 2;
+    const by = bullet.y - this.y;
+
+    // Quick AABB
+    if (bx < 0 || bx >= this.width || by < 0 || by >= this.height) return false;
+
+    // Check if any pixel in bullet area is solid
+    const bLeft = Math.floor(bx - bullet.width / 2);
+    const bTop = Math.floor(by);
+    const bRight = Math.ceil(bx + bullet.width / 2);
+    const bBottom = Math.ceil(by + bullet.height);
+
+    let hit = false;
+    for (let py = Math.max(0, bTop); py < Math.min(this.height, bBottom); py++) {
+      for (let px = Math.max(0, bLeft); px < Math.min(this.width, bRight); px++) {
+        if (this.mask[py * this.width + px]) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) break;
+    }
+
+    if (hit) {
+      // Destroy pixels in radius
+      const cx = Math.floor(bx + bullet.width / 2);
+      const cy = bullet.isPlayer ? Math.floor(bTop) : Math.floor(bBottom);
+      this._erode(cx, cy, CONFIG.SHIELD_HIT_RADIUS);
+    }
+    return hit;
+  }
+
+  _erode(cx, cy, radius) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (dx * dx + dy * dy <= radius * radius) {
+          const px = cx + dx;
+          const py = cy + dy;
+          if (px >= 0 && px < this.width && py >= 0 && py < this.height) {
+            this.mask[py * this.width + px] = 0;
+          }
+        }
+      }
+    }
+    this._dirty = true;
+  }
+
+  get left() { return this.x - this.width / 2; }
+  get right() { return this.x + this.width / 2; }
+  get top() { return this.y; }
+  get bottom() { return this.y + this.height; }
+
+  draw(ctx) {
+    if (this._dirty) this._rebuildCanvas();
+    ctx.drawImage(this._canvas, this.left, this.top);
+  }
+}
+
+// ─── BonusShip ────────────────────────────────────────────────────────────────
+class BonusShip {
+  constructor() {
+    this.width = 48;
+    this.height = 20;
+    this.y = CONFIG.BONUS_SHIP_Y;
+    this.direction = Math.random() < 0.5 ? 1 : -1;
+    this.x = this.direction === 1 ? -this.width : CONFIG.WIDTH + this.width;
+    this.vx = CONFIG.BONUS_SHIP_SPEED * this.direction;
+    this.points = CONFIG.BONUS_SHIP_POINTS[Math.floor(Math.random() * CONFIG.BONUS_SHIP_POINTS.length)];
+    this.dead = false;
+    this.scorePopup = null;
+    this.scorePopupTimer = 0;
+  }
+
+  update(dt) {
+    this.x += this.vx * dt;
+    if (this.x < -this.width - 10 || this.x > CONFIG.WIDTH + this.width + 10) {
+      this.dead = true;
+    }
+  }
+
+  get left() { return this.x - this.width / 2; }
+  get right() { return this.x + this.width / 2; }
+  get top() { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  draw(ctx) {
+    ctx.drawImage(Sprites.bonusShip(), this.left, this.top);
+  }
+}
