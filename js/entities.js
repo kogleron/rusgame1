@@ -110,6 +110,7 @@ class Player {
     this.weaponTimer = 0;
     this.bombCharge = 0;
     this.bombReady = false;
+    this.upgradeDoubleGun = false;
     this.invincible = false;
     this.invincibleTimer = 0;
     this.blinkTimer = 0;
@@ -177,6 +178,12 @@ class Player {
         const rad = deg * Math.PI / 180;
         return new Bullet(bx, by, Math.sin(rad) * speed, -Math.cos(rad) * speed, true, 'SPREAD');
       });
+    }
+    if (this.upgradeDoubleGun) {
+      return [
+        new Bullet(bx - 8, by, 0, -speed, true, 'BASIC'),
+        new Bullet(bx + 8, by, 0, -speed, true, 'BASIC'),
+      ];
     }
     return [new Bullet(bx, by, 0, -speed, true, 'BASIC')];
   }

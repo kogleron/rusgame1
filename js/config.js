@@ -121,4 +121,9 @@ const CONFIG = {
     SUPER_LASER: { color: '#ff44ff', label: 'SUPERLASER', cooldown: 180 },
     SPREAD:      { color: '#ffaa00', label: 'SPREAD x5',  cooldown: 380 },
   },
+
+  // Shop upgrades (permanent for current game session)
+  SHOP_UPGRADES: [
+    { key: 'DOUBLE_GUN', label: 'DOUBLE GUN', desc: 'Fire twin bullets', price: 10, color: '#44ffcc' },
+  ],
 };

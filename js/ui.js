@@ -351,7 +351,7 @@ const UI = (() => {
   }
 
   // Shop screen
-  function drawShop(ctx, stars, skinOrder, selectedIdx, ownedSkins, activeSkin, coinCount) {
+  function drawShop(ctx, stars, skinOrder, selectedIdx, ownedSkins, activeSkin, coinCount, upgradeDoubleGun) {
     drawStars(ctx, stars);
 
     // Dark overlay
@@ -449,6 +449,49 @@ const UI = (() => {
         ctx.lineWidth = 1;
         ctx.strokeRect(bx + 16, cardY + 168, cardW - 32, 28);
         text(ctx, btnLabel, bx + cardW / 2, cardY + 182, { color: btnColor, size: 7 });
+      }
+    });
+
+    // Upgrades section
+    const upgrades = CONFIG.SHOP_UPGRADES;
+    const upCardW = 220;
+    const upCardH = 72;
+    const upCardY = cardY + cardH + 18;
+    const upStartX = CONFIG.WIDTH / 2 - (upgrades.length * upCardW + (upgrades.length - 1) * gap) / 2;
+
+    upgrades.forEach((upg, i) => {
+      const bx = upStartX + i * (upCardW + gap);
+      const idx = skinOrder.length + i;
+      const selected = idx === selectedIdx;
+      const owned = (upg.key === 'DOUBLE_GUN' && upgradeDoubleGun);
+
+      ctx.fillStyle = selected ? upg.color + '18' : '#07070f';
+      ctx.fillRect(bx, upCardY, upCardW, upCardH);
+      ctx.strokeStyle = owned ? '#ffffff' : selected ? upg.color : '#2a2a44';
+      ctx.lineWidth = owned ? 3 : selected ? 2 : 1;
+      ctx.strokeRect(bx, upCardY, upCardW, upCardH);
+
+      // Double gun icon: two small bullets
+      const iconX = bx + 28;
+      const iconY = upCardY + upCardH / 2;
+      ctx.fillStyle = upg.color;
+      ctx.fillRect(iconX - 3, iconY - 12, 3, 14);
+      ctx.fillRect(iconX + 1, iconY - 12, 3, 14);
+
+      text(ctx, upg.label, bx + upCardW / 2 + 10, upCardY + 20, { color: upg.color, size: 9 });
+      text(ctx, upg.desc, bx + upCardW / 2 + 10, upCardY + 38, { color: '#666688', size: 7 });
+
+      if (owned) {
+        text(ctx, 'ACTIVE', bx + upCardW / 2 + 10, upCardY + 56, { color: '#888899', size: 8 });
+      } else if (selected) {
+        const canBuy = coinCount >= upg.price;
+        const btnLabel = canBuy ? `BUY ↵  ${upg.price} COINS` : `NEED ${upg.price - coinCount} MORE`;
+        const btnColor = canBuy ? '#ffdd00' : '#554433';
+        text(ctx, btnLabel, bx + upCardW / 2 + 10, upCardY + 56, { color: btnColor, size: 7 });
+      } else {
+        text(ctx, `${upg.price} COINS`, bx + upCardW / 2 + 10, upCardY + 56, {
+          color: coinCount >= upg.price ? '#ffdd00' : '#774433', size: 7,
+        });
       }
     });
 

@@ -47,6 +47,9 @@ class Game {
     this.ownedSkins = new Set(['DEFAULT']);
     this.shopSelectedIdx = 0;
 
+    // Upgrades
+    this.upgradeDoubleGun = false;
+
     // UI state
     this.stars = UI.createStars();
     this.levelClearTimer = 0;
@@ -88,12 +91,14 @@ class Game {
     this.score = 0;
     this.level = 1;
     this.coinCount = 0;
+    this.upgradeDoubleGun = false;
     this._startLevel();
     this.state = STATES.PLAYING;
   }
 
   _startLevel() {
     this.player = new Player();
+    this.player.upgradeDoubleGun = this.upgradeDoubleGun;
     this.enemyGrid = new EnemyGrid(this.level, this.difficultyMode);
     this.bullets = [];
     this.particles = [];
@@ -239,23 +244,34 @@ class Game {
 
   _updateShop() {
     const order = CONFIG.SKIN_ORDER;
+    const totalItems = order.length + CONFIG.SHOP_UPGRADES.length;
 
     if (this.input.isJustPressed('ArrowLeft') || this.input.isJustPressed('KeyA')) {
-      this.shopSelectedIdx = (this.shopSelectedIdx - 1 + order.length) % order.length;
+      this.shopSelectedIdx = (this.shopSelectedIdx - 1 + totalItems) % totalItems;
     }
     if (this.input.isJustPressed('ArrowRight') || this.input.isJustPressed('KeyD')) {
-      this.shopSelectedIdx = (this.shopSelectedIdx + 1) % order.length;
+      this.shopSelectedIdx = (this.shopSelectedIdx + 1) % totalItems;
     }
 
     if (this.input.isEnter()) {
-      const skinKey = order[this.shopSelectedIdx];
-      const cfg = CONFIG.SKINS[skinKey];
-      if (this.ownedSkins.has(skinKey)) {
-        this.activeSkin = skinKey;
-      } else if (this.coinCount >= cfg.price) {
-        this.coinCount -= cfg.price;
-        this.ownedSkins.add(skinKey);
-        this.activeSkin = skinKey;
+      if (this.shopSelectedIdx < order.length) {
+        // Skin purchase/equip
+        const skinKey = order[this.shopSelectedIdx];
+        const cfg = CONFIG.SKINS[skinKey];
+        if (this.ownedSkins.has(skinKey)) {
+          this.activeSkin = skinKey;
+        } else if (this.coinCount >= cfg.price) {
+          this.coinCount -= cfg.price;
+          this.ownedSkins.add(skinKey);
+          this.activeSkin = skinKey;
+        }
+      } else {
+        // Upgrade purchase
+        const upg = CONFIG.SHOP_UPGRADES[this.shopSelectedIdx - order.length];
+        if (upg.key === 'DOUBLE_GUN' && !this.upgradeDoubleGun && this.coinCount >= upg.price) {
+          this.coinCount -= upg.price;
+          this.upgradeDoubleGun = true;
+        }
       }
     }
 
@@ -533,7 +549,7 @@ class Game {
 
       case STATES.SHOP:
         UI.drawShop(ctx, this.stars, CONFIG.SKIN_ORDER, this.shopSelectedIdx,
-          this.ownedSkins, this.activeSkin, this.coinCount);
+          this.ownedSkins, this.activeSkin, this.coinCount, this.upgradeDoubleGun);
         break;
 
       case STATES.LEVEL_CLEAR:
