@@ -355,6 +355,7 @@ class EnemyGrid {
     const mode = CONFIG.DIFFICULTY_MODES[diffMode];
     this.speedMult = diff.speedMult * mode.speedScale;
     this.shootInterval = diff.shootInterval * mode.shootScale;
+    this.stepDown = CONFIG.ENEMY_STEP_DOWN * mode.stepScale;
 
     this._buildGrid();
   }
@@ -434,10 +435,10 @@ class EnemyGrid {
 
     if (this.direction === 1 && maxX >= CONFIG.WIDTH - 10) {
       this.direction = -1;
-      this.offsetY += CONFIG.ENEMY_STEP_DOWN;
+      this.offsetY += this.stepDown;
     } else if (this.direction === -1 && minX <= 10) {
       this.direction = 1;
-      this.offsetY += CONFIG.ENEMY_STEP_DOWN;
+      this.offsetY += this.stepDown;
     }
 
     // Update enemy world positions

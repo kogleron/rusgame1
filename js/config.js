@@ -78,9 +78,9 @@ const CONFIG = {
 
   // Global difficulty modes (selected in menu)
   DIFFICULTY_MODES: [
-    { name: 'EASY',   color: '#00ff88', speedScale: 0.6,  shootScale: 1.8 },
-    { name: 'NORMAL', color: '#ffdd00', speedScale: 1.0,  shootScale: 1.0 },
-    { name: 'HARD',   color: '#ff4466', speedScale: 1.7,  shootScale: 0.5 },
+    { name: 'EASY',   color: '#00ff88', speedScale: 0.6,  shootScale: 1.8, stepScale: 0.4 },
+    { name: 'NORMAL', color: '#ffdd00', speedScale: 1.0,  shootScale: 1.0, stepScale: 1.0 },
+    { name: 'HARD',   color: '#ff4466', speedScale: 1.7,  shootScale: 0.5, stepScale: 1.0 },
   ],
 
   // Leaderboard
