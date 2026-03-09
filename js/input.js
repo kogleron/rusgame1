@@ -47,7 +47,7 @@ class InputManager {
   }
 
   isPause() {
-    return this.isJustPressed('KeyP');
+    return this.isJustPressed('KeyP') || this.isJustPressed('Escape');
   }
 
   isEnter() {
