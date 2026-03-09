@@ -35,6 +35,8 @@ class Game {
     this.powerupTimer = 0;
     this.powerupInterval = 0;
     this.bombBlast = null;
+    this.coins = [];
+    this.coinCount = 0;
 
     // Difficulty (0=Easy, 1=Normal, 2=Hard)
     this.difficultyMode = 1;
@@ -79,6 +81,7 @@ class Game {
   _startGame() {
     this.score = 0;
     this.level = 1;
+    this.coinCount = 0;
     this._startLevel();
     this.state = STATES.PLAYING;
   }
@@ -93,6 +96,7 @@ class Game {
     this.powerupTimer = 0;
     this.powerupInterval = this._newPowerupInterval();
     this.bombBlast = null;
+    this.coins = [];
     this.bonusShip = null;
     this._resetBonusTimer();
     this._createShields();
@@ -122,6 +126,9 @@ class Game {
         if (this.score > this.hiScore) this.hiScore = this.score;
         this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
         this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
+        if (Math.random() < CONFIG.COIN_DROP_CHANCE) {
+          this.coins.push(new Coin(enemy.x, enemy.y));
+        }
       }
     }
 
@@ -301,6 +308,10 @@ class Game {
       if (this.bombBlast.timer >= CONFIG.BOMB_BLAST_DURATION) this.bombBlast = null;
     }
 
+    // Coins
+    for (const c of this.coins) c.update(dt);
+    this.coins = this.coins.filter(c => !c.dead);
+
     // Power-ups
     this.powerupTimer += dt * 1000;
     if (this.powerupTimer >= this.powerupInterval) {
@@ -375,6 +386,9 @@ class Game {
           if (this.score > this.hiScore) this.hiScore = this.score;
           this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
           this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
+          if (Math.random() < CONFIG.COIN_DROP_CHANCE) {
+            this.coins.push(new Coin(enemy.x, enemy.y));
+          }
         }
       }
 
@@ -424,6 +438,21 @@ class Game {
       }
     }
 
+    // Coins vs player
+    for (const coin of this.coins) {
+      if (this._aabb(coin, this.player)) {
+        coin.dead = true;
+        this.coinCount++;
+        this.score += CONFIG.COIN_POINTS;
+        if (this.score > this.hiScore) this.hiScore = this.score;
+        this.scorePopups.push({ x: coin.x, y: coin.y, value: CONFIG.COIN_POINTS, life: 600 });
+        if (this.coinCount % CONFIG.COIN_LIFE_BONUS_AT === 0) {
+          this.player.lives++;
+          this.scorePopups.push({ x: this.player.x, y: this.player.y - 30, value: '1UP', life: 1500, color: '#00ff88' });
+        }
+      }
+    }
+
     // Power-ups vs player
     for (const pu of this.powerups) {
       if (this._aabb(pu, this.player)) {
@@ -463,7 +492,7 @@ class Game {
         this._drawGame(ctx);
         UI.drawHUD(ctx, this.score, this.player.lives, this.level, this.hiScore,
           this.player.weaponType, this.player.weaponTimer,
-          this.player.bombCharge, this.player.bombReady);
+          this.player.bombCharge, this.player.bombReady, this.coinCount);
         if (this.state === STATES.PAUSED) UI.drawPause(ctx);
         break;
 
@@ -472,7 +501,7 @@ class Game {
         this._drawGame(ctx);
         UI.drawHUD(ctx, this.score, this.player ? this.player.lives : 0, this.level, this.hiScore,
           this.player ? this.player.weaponType : 'BASIC', this.player ? this.player.weaponTimer : 0,
-          this.player ? this.player.bombCharge : 0, this.player ? this.player.bombReady : false);
+          this.player ? this.player.bombCharge : 0, this.player ? this.player.bombReady : false, this.coinCount);
         UI.drawLevelClear(ctx, this.level + 1, this.levelClearTimer);
         break;
 
@@ -499,6 +528,9 @@ class Game {
 
     // Bonus ship
     if (this.bonusShip) this.bonusShip.draw(ctx);
+
+    // Coins
+    for (const c of this.coins) c.draw(ctx);
 
     // Power-ups
     for (const pu of this.powerups) pu.draw(ctx);
@@ -560,8 +592,9 @@ class Game {
     // Score popups
     for (const sp of this.scorePopups) {
       const alpha = Math.min(1, sp.life / 400);
-      UI.text(ctx, '+' + sp.value, sp.x, sp.y, {
-        color: '#ffdd00',
+      const label = typeof sp.value === 'string' ? sp.value : '+' + sp.value;
+      UI.text(ctx, label, sp.x, sp.y, {
+        color: sp.color || '#ffdd00',
         size: 10,
         alpha,
       });

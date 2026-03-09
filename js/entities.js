@@ -659,6 +659,58 @@ class BonusShip {
   }
 }
 
+// ─── Coin ─────────────────────────────────────────────────────────────────────
+class Coin {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.vy = CONFIG.COIN_FALL_SPEED;
+    this.size = CONFIG.COIN_SIZE;
+    this.dead = false;
+    this.animTimer = Math.random() * 1000;
+    this.wobblePhase = Math.random() * Math.PI * 2;
+  }
+
+  update(dt) {
+    this.y += this.vy * dt;
+    this.animTimer += dt * 1000;
+    if (this.y > CONFIG.HEIGHT + this.size) this.dead = true;
+  }
+
+  get left()   { return this.x - this.size / 2; }
+  get right()  { return this.x + this.size / 2; }
+  get top()    { return this.y - this.size / 2; }
+  get bottom() { return this.y + this.size / 2; }
+
+  draw(ctx) {
+    const scaleX = Math.abs(Math.cos(this.animTimer * 0.005));
+    const glow = (Math.sin(this.animTimer * 0.007 + this.wobblePhase) + 1) / 2;
+
+    // Glow halo
+    ctx.save();
+    ctx.globalAlpha = 0.15 + glow * 0.25;
+    ctx.fillStyle = '#ffdd00';
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size / 2 + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Spinning coin body
+    ctx.translate(this.x, this.y);
+    ctx.scale(scaleX, 1);
+    ctx.fillStyle = '#ffdd00';
+    ctx.beginPath();
+    ctx.arc(0, 0, this.size / 2, 0, Math.PI * 2);
+    ctx.fill();
+    // Shine
+    ctx.fillStyle = '#fffaaa';
+    ctx.beginPath();
+    ctx.arc(-1.5, -1.5, this.size / 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 // ─── PowerUp ──────────────────────────────────────────────────────────────────
 class PowerUp {
   constructor(x) {

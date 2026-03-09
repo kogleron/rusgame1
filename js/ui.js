@@ -64,7 +64,7 @@ const UI = (() => {
   }
 
   // HUD
-  function drawHUD(ctx, score, lives, level, hiScore, weaponType = 'BASIC', weaponTimer = 0, bombCharge = 0, bombReady = false) {
+  function drawHUD(ctx, score, lives, level, hiScore, weaponType = 'BASIC', weaponTimer = 0, bombCharge = 0, bombReady = false, coinCount = 0) {
     // Score
     text(ctx, 'SCORE', 120, 16, { color: '#aaaaaa', size: 10 });
     text(ctx, String(score).padStart(6, '0'), 120, 32, { color: '#ffffff', size: 14 });
@@ -76,6 +76,21 @@ const UI = (() => {
     // Level
     text(ctx, 'LEVEL', CONFIG.WIDTH - 120, 16, { color: '#aaaaaa', size: 10 });
     text(ctx, String(level), CONFIG.WIDTH - 120, 32, { color: '#00ff88', size: 14 });
+
+    // Coins
+    const nextBonus = CONFIG.COIN_LIFE_BONUS_AT - (coinCount % CONFIG.COIN_LIFE_BONUS_AT);
+    ctx.save();
+    ctx.fillStyle = '#ffdd00';
+    ctx.beginPath();
+    ctx.arc(CONFIG.WIDTH - 185, 24, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fffaaa';
+    ctx.beginPath();
+    ctx.arc(CONFIG.WIDTH - 187, 22, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    text(ctx, String(coinCount), CONFIG.WIDTH - 174, 24, { color: '#ffdd00', size: 10, align: 'left' });
+    text(ctx, `next 1UP: ${nextBonus}`, CONFIG.WIDTH - 185, 38, { color: '#555555', size: 7, align: 'left' });
 
     // Lives
     const playerSprite = Sprites.player();

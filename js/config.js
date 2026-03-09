@@ -87,6 +87,13 @@ const CONFIG = {
   LEADERBOARD_KEY: 'galaxy_invasion_scores',
   LEADERBOARD_MAX: 10,
 
+  // Coins
+  COIN_FALL_SPEED: 65,
+  COIN_SIZE: 10,
+  COIN_POINTS: 25,
+  COIN_DROP_CHANCE: 0.4,        // 40% chance per enemy
+  COIN_LIFE_BONUS_AT: 10,       // every 10 coins = +1 life
+
   // Bomb super weapon
   BOMB_CHARGE_TIME: 5000,              // ms to fully charge
   BOMB_RADIUS: 360,                    // 60% of 600 (HEIGHT)
