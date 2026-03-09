@@ -238,6 +238,107 @@ class Enemy {
   }
 }
 
+// ─── Formation templates (11 cols × 5 rows, 1 = enemy present) ───────────────
+const ENEMY_FORMATIONS = [
+  // Classic rectangle
+  [[1,1,1,1,1,1,1,1,1,1,1],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [1,1,1,1,1,1,1,1,1,1,1]],
+
+  // Diamond
+  [[0,0,0,0,1,1,1,0,0,0,0],
+   [0,0,1,1,1,1,1,1,1,0,0],
+   [0,1,1,1,1,1,1,1,1,1,0],
+   [0,0,1,1,1,1,1,1,1,0,0],
+   [0,0,0,0,1,1,1,0,0,0,0]],
+
+  // Pyramid (wide top)
+  [[1,1,1,1,1,1,1,1,1,1,1],
+   [0,1,1,1,1,1,1,1,1,1,0],
+   [0,0,1,1,1,1,1,1,1,0,0],
+   [0,0,0,1,1,1,1,1,0,0,0],
+   [0,0,0,0,1,1,1,0,0,0,0]],
+
+  // Inverted pyramid
+  [[0,0,0,0,1,1,1,0,0,0,0],
+   [0,0,0,1,1,1,1,1,0,0,0],
+   [0,0,1,1,1,1,1,1,1,0,0],
+   [0,1,1,1,1,1,1,1,1,1,0],
+   [1,1,1,1,1,1,1,1,1,1,1]],
+
+  // V-shape (points down)
+  [[1,1,0,0,0,0,0,0,0,1,1],
+   [1,1,1,0,0,0,0,0,1,1,1],
+   [0,1,1,1,0,0,0,1,1,1,0],
+   [0,0,1,1,1,0,1,1,1,0,0],
+   [0,0,0,1,1,1,1,1,0,0,0]],
+
+  // Cross / Plus
+  [[0,0,0,1,1,1,1,1,0,0,0],
+   [0,0,0,1,1,1,1,1,0,0,0],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [0,0,0,1,1,1,1,1,0,0,0],
+   [0,0,0,1,1,1,1,1,0,0,0]],
+
+  // Arrow pointing right
+  [[0,0,0,0,1,1,1,1,1,0,0],
+   [0,0,1,1,1,1,1,1,1,1,0],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [0,0,1,1,1,1,1,1,1,1,0],
+   [0,0,0,0,1,1,1,1,1,0,0]],
+
+  // Hourglass
+  [[1,1,1,1,1,1,1,1,1,1,1],
+   [0,1,1,1,1,1,1,1,1,1,0],
+   [0,0,0,0,1,1,1,0,0,0,0],
+   [0,1,1,1,1,1,1,1,1,1,0],
+   [1,1,1,1,1,1,1,1,1,1,1]],
+
+  // Two columns
+  [[1,1,1,1,0,0,0,1,1,1,1],
+   [1,1,1,1,0,0,0,1,1,1,1],
+   [1,1,1,1,0,0,0,1,1,1,1],
+   [1,1,1,1,0,0,0,1,1,1,1],
+   [1,1,1,1,0,0,0,1,1,1,1]],
+
+  // W-shape
+  [[1,1,0,0,0,1,0,0,0,1,1],
+   [1,1,1,0,0,1,0,0,1,1,1],
+   [1,1,1,1,0,1,0,1,1,1,1],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [1,1,0,1,1,1,1,1,0,1,1]],
+
+  // Checkerboard rows
+  [[1,0,1,0,1,0,1,0,1,0,1],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [1,0,1,0,1,0,1,0,1,0,1],
+   [1,1,1,1,1,1,1,1,1,1,1],
+   [1,0,1,0,1,0,1,0,1,0,1]],
+
+  // Hollow frame
+  [[1,1,1,1,1,1,1,1,1,1,1],
+   [1,1,0,0,0,0,0,0,0,1,1],
+   [1,1,0,0,0,0,0,0,0,1,1],
+   [1,1,0,0,0,0,0,0,0,1,1],
+   [1,1,1,1,1,1,1,1,1,1,1]],
+
+  // Zigzag / stairs
+  [[1,1,1,0,0,0,0,0,0,0,0],
+   [1,1,1,1,1,0,0,0,0,0,0],
+   [0,0,1,1,1,1,1,0,0,0,0],
+   [0,0,0,0,1,1,1,1,1,0,0],
+   [0,0,0,0,0,0,1,1,1,1,1]],
+
+  // X-shape (diagonals)
+  [[1,1,0,0,0,1,0,0,0,1,1],
+   [0,1,1,0,1,1,1,0,1,1,0],
+   [0,0,1,1,1,1,1,1,1,0,0],
+   [0,1,1,0,1,1,1,0,1,1,0],
+   [1,1,0,0,0,1,0,0,0,1,1]],
+];
+
 // ─── EnemyGrid ────────────────────────────────────────────────────────────────
 class EnemyGrid {
   constructor(level, diffMode = 1) {
@@ -258,18 +359,35 @@ class EnemyGrid {
     this._buildGrid();
   }
 
+  _randomRowTypes() {
+    // Place each type at least once, fill remaining rows randomly
+    const result = new Array(CONFIG.ENEMY_ROWS).fill(null);
+    for (const t of ['A', 'B', 'C']) {
+      let pos;
+      do { pos = Math.floor(Math.random() * CONFIG.ENEMY_ROWS); }
+      while (result[pos] !== null);
+      result[pos] = t;
+    }
+    for (let i = 0; i < result.length; i++) {
+      if (result[i] === null) {
+        const r = Math.random();
+        result[i] = r < 0.4 ? 'A' : r < 0.75 ? 'B' : 'C';
+      }
+    }
+    return result;
+  }
+
   _buildGrid() {
     this.enemies = [];
+    const rowTypes = this._randomRowTypes();
+    const formation = ENEMY_FORMATIONS[Math.floor(Math.random() * ENEMY_FORMATIONS.length)];
+
     for (let row = 0; row < CONFIG.ENEMY_ROWS; row++) {
       for (let col = 0; col < CONFIG.ENEMY_COLS; col++) {
-        let type;
-        if (row === 0) type = 'C';
-        else if (row <= 2) type = 'B';
-        else type = 'A';
-
+        if (!formation[row][col]) continue;
         const gx = CONFIG.ENEMY_START_X + col * CONFIG.ENEMY_SPACING_X;
         const gy = CONFIG.ENEMY_START_Y + row * CONFIG.ENEMY_SPACING_Y;
-        this.enemies.push(new Enemy(col, row, type, gx, gy));
+        this.enemies.push(new Enemy(col, row, rowTypes[row], gx, gy));
       }
     }
   }
