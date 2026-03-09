@@ -151,7 +151,7 @@ const UI = (() => {
   }
 
   // Main menu
-  function drawMenu(ctx, stars, time, diffMode) {
+  function drawMenu(ctx, stars, time, diffMode, bgTheme = -1) {
     drawStars(ctx, stars);
 
     // Title
@@ -197,17 +197,32 @@ const UI = (() => {
       });
     });
 
-    text(ctx, '\u2190 \u2192  TO SELECT', CONFIG.WIDTH / 2, 312, { color: '#555555', size: 8 });
+    text(ctx, '\u2190 \u2192  SELECT DIFFICULTY', CONFIG.WIDTH / 2, 307, { color: '#555555', size: 8 });
 
-    // Enemy showcase
+    // ── Background selector ──────────────────────────────────────────────────
+    const bgCount = Background.getThemeCount();
+    const bgName  = bgTheme === -1 ? 'RANDOM' : Background.getTheme(bgTheme).name;
+    const bgColor = bgTheme === -1 ? '#888888' : Background.getTheme(bgTheme).color;
+
+    text(ctx, 'BACKGROUND', CONFIG.WIDTH / 2, 325, { color: '#444466', size: 8 });
+
+    // Arrow buttons + name
+    const arrowAlpha = 0.55;
+    text(ctx, '\u25C4', CONFIG.WIDTH / 2 - 100, 344, { color: bgColor, size: 12, alpha: arrowAlpha });
+    text(ctx, bgName,   CONFIG.WIDTH / 2,       344, { color: bgColor, size: 11 });
+    text(ctx, '\u25BA', CONFIG.WIDTH / 2 + 100, 344, { color: bgColor, size: 12, alpha: arrowAlpha });
+
+    text(ctx, '\u2191 \u2193  CYCLE BACKGROUND', CONFIG.WIDTH / 2, 360, { color: '#444455', size: 7 });
+
+    // ── Enemy showcase (shifted down to make room) ───────────────────────────
     const centerX = CONFIG.WIDTH / 2;
     const frame = Math.floor(time / 500) % 2;
 
     const rows = [
-      { sprite: Sprites.enemyC(frame), y: 363, label: '= 40 PTS' },
-      { sprite: Sprites.enemyB(frame), y: 398, label: '= 20 PTS' },
-      { sprite: Sprites.enemyA(frame), y: 433, label: '= 10 PTS' },
-      { sprite: Sprites.bonusShip(),   y: 468, label: '= ??? PTS' },
+      { sprite: Sprites.enemyC(frame), y: 388, label: '= 40 PTS' },
+      { sprite: Sprites.enemyB(frame), y: 420, label: '= 20 PTS' },
+      { sprite: Sprites.enemyA(frame), y: 452, label: '= 10 PTS' },
+      { sprite: Sprites.bonusShip(),   y: 484, label: '= ??? PTS' },
     ];
 
     for (const row of rows) {
@@ -218,13 +233,13 @@ const UI = (() => {
     // Press Enter blink
     const blink = Math.floor(time / 500) % 2 === 0;
     if (blink) {
-      text(ctx, 'PRESS ENTER TO START', CONFIG.WIDTH / 2, 520, {
+      text(ctx, 'PRESS ENTER TO START', CONFIG.WIDTH / 2, 518, {
         color: '#ffdd00',
         size: 12,
       });
     }
 
-    text(ctx, 'A/D: MOVE   SPACE: FIRE   X: BOMB   P: PAUSE', CONFIG.WIDTH / 2, 560, {
+    text(ctx, 'A/D: MOVE   SPACE: FIRE   X: BOMB   P: PAUSE', CONFIG.WIDTH / 2, 558, {
       color: '#444444',
       size: 8,
     });

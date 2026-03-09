@@ -47,6 +47,9 @@ class Game {
     // Difficulty (0=Easy, 1=Normal, 2=Hard)
     this.difficultyMode = 1;
 
+    // Menu background selection (-1 = random, 0..N-1 = specific theme)
+    this.menuBgTheme = -1;
+
     // Skins
     this.activeSkin = 'DEFAULT';
     this.ownedSkins = new Set(['DEFAULT']);
@@ -70,6 +73,8 @@ class Game {
     // Load hi score
     const scores = UI.loadScores();
     if (scores.length > 0) this.hiScore = scores[0].score;
+
+    Background.init();
   }
 
   start() {
@@ -100,11 +105,17 @@ class Game {
     this.comboCount = 0;
     this.comboTimer = 0;
     this.comboBanner = null;
-    this._startLevel();
+    if (this.menuBgTheme >= 0) {
+      Background.setTheme(this.menuBgTheme);
+      this._startLevel(true);   // skip auto-cycle — theme already set
+    } else {
+      this._startLevel();
+    }
     this.state = STATES.PLAYING;
   }
 
-  _startLevel() {
+  _startLevel(skipBgCycle = false) {
+    if (!skipBgCycle) Background.cycleTheme();
     this.player = new Player();
     this.player.upgradeDoubleGun = this.upgradeDoubleGun;
     this.enemyGrid = new EnemyGrid(this.level, this.difficultyMode);
@@ -213,6 +224,7 @@ class Game {
   // ─── Update ───────────────────────────────────────────────────────────────────
 
   _update(dt) {
+    Background.update(dt);
     switch (this.state) {
       case STATES.MENU:       this._updateMenu(dt);      break;
       case STATES.PLAYING:    this._updatePlaying(dt);   break;
@@ -232,6 +244,16 @@ class Game {
     if (this.input.isJustPressed('ArrowRight') || this.input.isJustPressed('KeyD')) {
       this.difficultyMode = (this.difficultyMode + 1) % 3;
     }
+
+    // Background theme cycling: -1 (RANDOM) + 0..N-1 (specific themes)
+    const bgCount = Background.getThemeCount();
+    if (this.input.isJustPressed('ArrowUp') || this.input.isJustPressed('KeyW')) {
+      this.menuBgTheme = this.menuBgTheme <= -1 ? bgCount - 1 : this.menuBgTheme - 1;
+    }
+    if (this.input.isJustPressed('ArrowDown') || this.input.isJustPressed('KeyS')) {
+      this.menuBgTheme = this.menuBgTheme >= bgCount - 1 ? -1 : this.menuBgTheme + 1;
+    }
+
     if (this.input.isEnter()) {
       this._startGame();
     }
@@ -570,12 +592,11 @@ class Game {
 
   _draw() {
     const ctx = this.ctx;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+    Background.draw(ctx);
 
     switch (this.state) {
       case STATES.MENU:
-        UI.drawMenu(ctx, this.stars, Date.now(), this.difficultyMode);
+        UI.drawMenu(ctx, this.stars, Date.now(), this.difficultyMode, this.menuBgTheme);
         break;
 
       case STATES.PLAYING:
