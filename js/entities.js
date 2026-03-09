@@ -108,6 +108,8 @@ class Player {
     this.shootCooldown = 0;
     this.weaponType = 'BASIC';
     this.weaponTimer = 0;
+    this.bombCharge = 0;
+    this.bombReady = false;
     this.invincible = false;
     this.invincibleTimer = 0;
     this.blinkTimer = 0;
@@ -144,6 +146,12 @@ class Player {
       }
     }
 
+    // Bomb charge
+    if (!this.bombReady) {
+      this.bombCharge = Math.min(CONFIG.BOMB_CHARGE_TIME, this.bombCharge + dt * 1000);
+      if (this.bombCharge >= CONFIG.BOMB_CHARGE_TIME) this.bombReady = true;
+    }
+
     // Weapon timer countdown
     if (this.weaponType !== 'BASIC') {
       this.weaponTimer -= dt * 1000;
@@ -176,6 +184,13 @@ class Player {
   collectPowerUp(type) {
     this.weaponType = type;
     this.weaponTimer = CONFIG.POWERUP_DURATION;
+  }
+
+  tryBomb() {
+    if (!this.bombReady) return false;
+    this.bombReady = false;
+    this.bombCharge = 0;
+    return true;
   }
 
   hit() {

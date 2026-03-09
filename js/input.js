@@ -50,6 +50,10 @@ class InputManager {
     return this.isJustPressed('KeyP') || this.isJustPressed('Escape');
   }
 
+  isBomb() {
+    return this.isJustPressed('KeyX');
+  }
+
   isEnter() {
     return this.isJustPressed('Enter');
   }

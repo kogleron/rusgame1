@@ -34,6 +34,7 @@ class Game {
     this.powerups = [];
     this.powerupTimer = 0;
     this.powerupInterval = 0;
+    this.bombBlast = null;
 
     // Difficulty (0=Easy, 1=Normal, 2=Hard)
     this.difficultyMode = 1;
@@ -91,6 +92,7 @@ class Game {
     this.powerups = [];
     this.powerupTimer = 0;
     this.powerupInterval = this._newPowerupInterval();
+    this.bombBlast = null;
     this.bonusShip = null;
     this._resetBonusTimer();
     this._createShields();
@@ -103,6 +105,36 @@ class Game {
       const x = spacing * (i + 1);
       this.shields.push(new Shield(x, CONFIG.SHIELD_Y));
     }
+  }
+
+  _triggerBomb() {
+    const cx = this.player.x;
+    const cy = this.player.y;
+    const r = CONFIG.BOMB_RADIUS;
+    const r2 = r * r;
+
+    for (const enemy of this.enemyGrid.alive) {
+      const dx = enemy.x - cx;
+      const dy = enemy.y - cy;
+      if (dx * dx + dy * dy <= r2) {
+        enemy.dead = true;
+        this.score += enemy.points;
+        if (this.score > this.hiScore) this.hiScore = this.score;
+        this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+        this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
+      }
+    }
+
+    // Destroy enemy bullets in radius
+    for (const b of this.bullets) {
+      if (!b.isPlayer) {
+        const dx = b.x - cx;
+        const dy = (b.top + b.bottom) / 2 - cy;
+        if (dx * dx + dy * dy <= r2) b.dead = true;
+      }
+    }
+
+    this.bombBlast = { cx, cy, timer: 0 };
   }
 
   _newPowerupInterval() {
@@ -236,6 +268,9 @@ class Game {
     if (this.input.isShoot()) {
       this.bullets.push(...this.player.tryShoot());
     }
+    if (this.input.isBomb() && this.player.tryBomb()) {
+      this._triggerBomb();
+    }
 
     // Enemy grid
     const enemyBullet = this.enemyGrid.update(dt);
@@ -259,6 +294,12 @@ class Game {
     // Particles & score popups
     this._updateParticles(dt);
     this._updateScorePopups(dt);
+
+    // Bomb blast animation
+    if (this.bombBlast) {
+      this.bombBlast.timer += dt * 1000;
+      if (this.bombBlast.timer >= CONFIG.BOMB_BLAST_DURATION) this.bombBlast = null;
+    }
 
     // Power-ups
     this.powerupTimer += dt * 1000;
@@ -421,7 +462,8 @@ class Game {
         UI.drawStars(ctx, this.stars);
         this._drawGame(ctx);
         UI.drawHUD(ctx, this.score, this.player.lives, this.level, this.hiScore,
-          this.player.weaponType, this.player.weaponTimer);
+          this.player.weaponType, this.player.weaponTimer,
+          this.player.bombCharge, this.player.bombReady);
         if (this.state === STATES.PAUSED) UI.drawPause(ctx);
         break;
 
@@ -429,7 +471,8 @@ class Game {
         UI.drawStars(ctx, this.stars);
         this._drawGame(ctx);
         UI.drawHUD(ctx, this.score, this.player ? this.player.lives : 0, this.level, this.hiScore,
-          this.player ? this.player.weaponType : 'BASIC', this.player ? this.player.weaponTimer : 0);
+          this.player ? this.player.weaponType : 'BASIC', this.player ? this.player.weaponTimer : 0,
+          this.player ? this.player.bombCharge : 0, this.player ? this.player.bombReady : false);
         UI.drawLevelClear(ctx, this.level + 1, this.levelClearTimer);
         break;
 
@@ -460,8 +503,53 @@ class Game {
     // Power-ups
     for (const pu of this.powerups) pu.draw(ctx);
 
+    // Bomb blast
+    if (this.bombBlast) {
+      const b = this.bombBlast;
+      const p = b.timer / CONFIG.BOMB_BLAST_DURATION;
+      const r = CONFIG.BOMB_RADIUS * p;
+      ctx.save();
+      // Expanding fill
+      const grad = ctx.createRadialGradient(b.cx, b.cy, 0, b.cx, b.cy, r);
+      grad.addColorStop(0, `rgba(255,100,0,${0.35 * (1 - p)})`);
+      grad.addColorStop(0.6, `rgba(255,200,0,${0.2 * (1 - p)})`);
+      grad.addColorStop(1, 'rgba(255,200,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      // Outer ring
+      ctx.globalAlpha = (1 - p) * 0.9;
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 4 - p * 3;
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      // Inner ring
+      ctx.globalAlpha = (1 - p) * 0.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, r * 0.6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Player
     if (this.player) this.player.draw(ctx);
+
+    // Bomb ready aura
+    if (this.player && this.player.bombReady) {
+      const pulse = (Math.sin(Date.now() * 0.008) + 1) / 2;
+      ctx.save();
+      ctx.globalAlpha = 0.3 + pulse * 0.5;
+      ctx.strokeStyle = '#ff6600';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Bullets
     for (const b of this.bullets) b.draw(ctx);

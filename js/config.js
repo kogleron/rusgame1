@@ -87,6 +87,11 @@ const CONFIG = {
   LEADERBOARD_KEY: 'galaxy_invasion_scores',
   LEADERBOARD_MAX: 10,
 
+  // Bomb super weapon
+  BOMB_CHARGE_TIME: 5000,              // ms to fully charge
+  BOMB_RADIUS: 360,                    // 60% of 600 (HEIGHT)
+  BOMB_BLAST_DURATION: 700,            // ms explosion animation
+
   // Power-ups
   POWERUP_FALL_SPEED: 90,
   POWERUP_SPAWN_INTERVAL_MIN: 8000,

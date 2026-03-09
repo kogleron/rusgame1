@@ -64,7 +64,7 @@ const UI = (() => {
   }
 
   // HUD
-  function drawHUD(ctx, score, lives, level, hiScore, weaponType = 'BASIC', weaponTimer = 0) {
+  function drawHUD(ctx, score, lives, level, hiScore, weaponType = 'BASIC', weaponTimer = 0, bombCharge = 0, bombReady = false) {
     // Score
     text(ctx, 'SCORE', 120, 16, { color: '#aaaaaa', size: 10 });
     text(ctx, String(score).padStart(6, '0'), 120, 32, { color: '#ffffff', size: 14 });
@@ -87,6 +87,34 @@ const UI = (() => {
     // Bottom line
     ctx.fillStyle = '#00ff8844';
     ctx.fillRect(0, CONFIG.HEIGHT - 40, CONFIG.WIDTH, 1);
+
+    // Bomb charge indicator (bottom center)
+    {
+      const fill = Math.min(1, bombCharge / CONFIG.BOMB_CHARGE_TIME);
+      const barW = 90;
+      const barX = CONFIG.WIDTH / 2 - barW / 2;
+      const barY = CONFIG.HEIGHT - 14;
+      const color = bombReady ? '#ff6600' : '#994400';
+
+      text(ctx, 'BOMB', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28, {
+        color: bombReady ? '#ff6600' : '#555555',
+        size: 8,
+      });
+
+      ctx.fillStyle = '#222222';
+      ctx.fillRect(barX, barY, barW, 5);
+      ctx.fillStyle = color;
+      ctx.fillRect(barX, barY, barW * fill, 5);
+
+      if (bombReady) {
+        const pulse = (Math.sin(Date.now() * 0.008) + 1) / 2;
+        ctx.save();
+        ctx.globalAlpha = 0.25 + pulse * 0.35;
+        ctx.fillStyle = '#ff6600';
+        ctx.fillRect(barX - 3, barY - 2, barW + 6, 9);
+        ctx.restore();
+      }
+    }
 
     // Weapon indicator (bottom right)
     if (weaponType !== 'BASIC') {
@@ -181,7 +209,7 @@ const UI = (() => {
       });
     }
 
-    text(ctx, 'A/D: MOVE   SPACE: FIRE   P: PAUSE', CONFIG.WIDTH / 2, 560, {
+    text(ctx, 'A/D: MOVE   SPACE: FIRE   X: BOMB   P: PAUSE', CONFIG.WIDTH / 2, 560, {
       color: '#444444',
       size: 8,
     });
