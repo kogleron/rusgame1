@@ -86,4 +86,18 @@ const CONFIG = {
   // Leaderboard
   LEADERBOARD_KEY: 'galaxy_invasion_scores',
   LEADERBOARD_MAX: 10,
+
+  // Power-ups
+  POWERUP_FALL_SPEED: 90,
+  POWERUP_SPAWN_INTERVAL_MIN: 8000,
+  POWERUP_SPAWN_INTERVAL_MAX: 14000,
+  POWERUP_DURATION: 10000,
+  POWERUP_SIZE: 22,
+
+  // Weapon types
+  WEAPON_TYPES: {
+    BASIC:       { color: '#00ffff', label: 'BASIC',      cooldown: 300 },
+    SUPER_LASER: { color: '#ff44ff', label: 'SUPERLASER', cooldown: 180 },
+    SPREAD:      { color: '#ffaa00', label: 'SPREAD x5',  cooldown: 380 },
+  },
 };

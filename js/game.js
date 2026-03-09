@@ -31,6 +31,9 @@ class Game {
     this.bonusShipInterval = 0;
     this.particles = [];
     this.scorePopups = [];
+    this.powerups = [];
+    this.powerupTimer = 0;
+    this.powerupInterval = 0;
 
     // Difficulty (0=Easy, 1=Normal, 2=Hard)
     this.difficultyMode = 1;
@@ -85,6 +88,9 @@ class Game {
     this.bullets = [];
     this.particles = [];
     this.scorePopups = [];
+    this.powerups = [];
+    this.powerupTimer = 0;
+    this.powerupInterval = this._newPowerupInterval();
     this.bonusShip = null;
     this._resetBonusTimer();
     this._createShields();
@@ -97,6 +103,11 @@ class Game {
       const x = spacing * (i + 1);
       this.shields.push(new Shield(x, CONFIG.SHIELD_Y));
     }
+  }
+
+  _newPowerupInterval() {
+    return CONFIG.POWERUP_SPAWN_INTERVAL_MIN +
+      Math.random() * (CONFIG.POWERUP_SPAWN_INTERVAL_MAX - CONFIG.POWERUP_SPAWN_INTERVAL_MIN);
   }
 
   _resetBonusTimer() {
@@ -223,8 +234,7 @@ class Game {
     // Player
     this.player.update(dt, this.input);
     if (this.input.isShoot()) {
-      const bullet = this.player.tryShoot();
-      if (bullet) this.bullets.push(bullet);
+      this.bullets.push(...this.player.tryShoot());
     }
 
     // Enemy grid
@@ -249,6 +259,16 @@ class Game {
     // Particles & score popups
     this._updateParticles(dt);
     this._updateScorePopups(dt);
+
+    // Power-ups
+    this.powerupTimer += dt * 1000;
+    if (this.powerupTimer >= this.powerupInterval) {
+      this.powerupTimer = 0;
+      this.powerupInterval = this._newPowerupInterval();
+      this.powerups.push(new PowerUp(40 + Math.random() * (CONFIG.WIDTH - 80)));
+    }
+    for (const pu of this.powerups) pu.update(dt);
+    this.powerups = this.powerups.filter(pu => !pu.dead);
 
     // Collisions
     this._checkCollisions();
@@ -306,14 +326,14 @@ class Game {
 
       // vs enemies
       for (const enemy of this.enemyGrid.alive) {
+        if (bullet.dead) break;
         if (this._aabb(bullet, enemy)) {
-          bullet.dead = true;
+          if (!bullet.piercing) bullet.dead = true;
           enemy.dead = true;
           this.score += enemy.points;
           if (this.score > this.hiScore) this.hiScore = this.score;
           this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
           this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
-          break;
         }
       }
 
@@ -363,6 +383,14 @@ class Game {
       }
     }
 
+    // Power-ups vs player
+    for (const pu of this.powerups) {
+      if (this._aabb(pu, this.player)) {
+        this.player.collectPowerUp(pu.type);
+        pu.dead = true;
+      }
+    }
+
     // Enemies vs shields (when they overlap)
     for (const enemy of this.enemyGrid.alive) {
       for (const shield of this.shields) {
@@ -392,14 +420,16 @@ class Game {
       case STATES.PAUSED:
         UI.drawStars(ctx, this.stars);
         this._drawGame(ctx);
-        UI.drawHUD(ctx, this.score, this.player.lives, this.level, this.hiScore);
+        UI.drawHUD(ctx, this.score, this.player.lives, this.level, this.hiScore,
+          this.player.weaponType, this.player.weaponTimer);
         if (this.state === STATES.PAUSED) UI.drawPause(ctx);
         break;
 
       case STATES.LEVEL_CLEAR:
         UI.drawStars(ctx, this.stars);
         this._drawGame(ctx);
-        UI.drawHUD(ctx, this.score, this.player ? this.player.lives : 0, this.level, this.hiScore);
+        UI.drawHUD(ctx, this.score, this.player ? this.player.lives : 0, this.level, this.hiScore,
+          this.player ? this.player.weaponType : 'BASIC', this.player ? this.player.weaponTimer : 0);
         UI.drawLevelClear(ctx, this.level + 1, this.levelClearTimer);
         break;
 
@@ -426,6 +456,9 @@ class Game {
 
     // Bonus ship
     if (this.bonusShip) this.bonusShip.draw(ctx);
+
+    // Power-ups
+    for (const pu of this.powerups) pu.draw(ctx);
 
     // Player
     if (this.player) this.player.draw(ctx);

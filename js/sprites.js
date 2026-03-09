@@ -216,6 +216,25 @@ const Sprites = (() => {
     ctx.fillRect(2, 9, 2, 3);
   }
 
+  // Super laser bullet (6x20)
+  function drawSuperLaserBullet(ctx) {
+    ctx.fillStyle = '#ff44ff';
+    ctx.fillRect(0, 0, 6, 20);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(1, 0, 4, 5);
+    ctx.fillRect(1, 15, 4, 5);
+    ctx.fillStyle = '#dd88ff';
+    ctx.fillRect(2, 5, 2, 10);
+  }
+
+  // Spread bullet (3x10)
+  function drawSpreadBullet(ctx) {
+    ctx.fillStyle = '#ffaa00';
+    ctx.fillRect(0, 0, 3, 10);
+    ctx.fillStyle = '#ffff00';
+    ctx.fillRect(0, 0, 3, 3);
+  }
+
   // Shield base shape (64x48)
   function drawShieldBase(ctx) {
     const s = 2;
@@ -257,6 +276,8 @@ const Sprites = (() => {
     bonusShip: () => get('bonusShip', 48, 20, drawBonusShip),
     playerBullet: () => get('playerBullet', 4, 14, drawPlayerBullet),
     enemyBullet: () => get('enemyBullet', 4, 12, drawEnemyBullet),
+    superLaserBullet: () => get('superLaserBullet', 6, 20, drawSuperLaserBullet),
+    spreadBullet: () => get('spreadBullet', 3, 10, drawSpreadBullet),
     shieldBase: () => get('shieldBase', 64, 48, drawShieldBase),
   };
 })();

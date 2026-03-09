@@ -64,7 +64,7 @@ const UI = (() => {
   }
 
   // HUD
-  function drawHUD(ctx, score, lives, level, hiScore) {
+  function drawHUD(ctx, score, lives, level, hiScore, weaponType = 'BASIC', weaponTimer = 0) {
     // Score
     text(ctx, 'SCORE', 120, 16, { color: '#aaaaaa', size: 10 });
     text(ctx, String(score).padStart(6, '0'), 120, 32, { color: '#ffffff', size: 14 });
@@ -87,6 +87,24 @@ const UI = (() => {
     // Bottom line
     ctx.fillStyle = '#00ff8844';
     ctx.fillRect(0, CONFIG.HEIGHT - 40, CONFIG.WIDTH, 1);
+
+    // Weapon indicator (bottom right)
+    if (weaponType !== 'BASIC') {
+      const wt = CONFIG.WEAPON_TYPES[weaponType];
+      text(ctx, wt.label, CONFIG.WIDTH - 20, CONFIG.HEIGHT - 28, {
+        color: wt.color,
+        size: 8,
+        align: 'right',
+      });
+      const barW = 120;
+      const barX = CONFIG.WIDTH - 20 - barW;
+      const barY = CONFIG.HEIGHT - 14;
+      const fill = Math.max(0, weaponTimer / CONFIG.POWERUP_DURATION);
+      ctx.fillStyle = '#333333';
+      ctx.fillRect(barX, barY, barW, 4);
+      ctx.fillStyle = wt.color;
+      ctx.fillRect(barX, barY, barW * fill, 4);
+    }
   }
 
   // Main menu

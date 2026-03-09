@@ -2,31 +2,54 @@
 
 // ─── Bullet ──────────────────────────────────────────────────────────────────
 class Bullet {
-  constructor(x, y, vy, isPlayer) {
+  constructor(x, y, vx, vy, isPlayer, type = 'BASIC') {
     this.x = x;
     this.y = y;
+    this.vx = vx;
     this.vy = vy;
     this.isPlayer = isPlayer;
-    this.width = 4;
-    this.height = isPlayer ? 14 : 12;
+    this.type = type;
+    this.piercing = (type === 'SUPER_LASER');
+    this._centered = (type === 'SPREAD');
+    if (type === 'SUPER_LASER') {
+      this.width = 6; this.height = 20;
+    } else if (type === 'SPREAD') {
+      this.width = 3; this.height = 10;
+    } else {
+      this.width = 4; this.height = isPlayer ? 14 : 12;
+    }
     this.dead = false;
   }
 
   update(dt) {
+    this.x += this.vx * dt;
     this.y += this.vy * dt;
-    if (this.y < -20 || this.y > CONFIG.HEIGHT + 20) {
+    if (this.y < -30 || this.y > CONFIG.HEIGHT + 30 ||
+        this.x < -30 || this.x > CONFIG.WIDTH + 30) {
       this.dead = true;
     }
   }
 
   get left()   { return this.x - this.width / 2; }
   get right()  { return this.x + this.width / 2; }
-  get top()    { return this.y; }
-  get bottom() { return this.y + this.height; }
+  get top()    { return this._centered ? this.y - this.height / 2 : this.y; }
+  get bottom() { return this._centered ? this.y + this.height / 2 : this.y + this.height; }
 
   draw(ctx) {
-    const sprite = this.isPlayer ? Sprites.playerBullet() : Sprites.enemyBullet();
-    ctx.drawImage(sprite, this.x - this.width / 2, this.y);
+    if (!this.isPlayer) {
+      ctx.drawImage(Sprites.enemyBullet(), this.x - this.width / 2, this.y);
+    } else if (this.type === 'SUPER_LASER') {
+      ctx.drawImage(Sprites.superLaserBullet(), this.x - this.width / 2, this.y);
+    } else if (this.type === 'SPREAD') {
+      const angle = Math.atan2(this.vx, -this.vy);
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(angle);
+      ctx.drawImage(Sprites.spreadBullet(), -this.width / 2, -this.height / 2);
+      ctx.restore();
+    } else {
+      ctx.drawImage(Sprites.playerBullet(), this.x - this.width / 2, this.y);
+    }
   }
 }
 
@@ -83,6 +106,8 @@ class Player {
     this.y = CONFIG.PLAYER_Y;
     this.lives = CONFIG.PLAYER_LIVES;
     this.shootCooldown = 0;
+    this.weaponType = 'BASIC';
+    this.weaponTimer = 0;
     this.invincible = false;
     this.invincibleTimer = 0;
     this.blinkTimer = 0;
@@ -118,14 +143,39 @@ class Player {
         this.visible = true;
       }
     }
+
+    // Weapon timer countdown
+    if (this.weaponType !== 'BASIC') {
+      this.weaponTimer -= dt * 1000;
+      if (this.weaponTimer <= 0) {
+        this.weaponType = 'BASIC';
+        this.weaponTimer = 0;
+      }
+    }
   }
 
   tryShoot() {
-    if (this.shootCooldown <= 0) {
-      this.shootCooldown = CONFIG.PLAYER_BULLET_COOLDOWN;
-      return new Bullet(this.x, this.y - this.height / 2, -CONFIG.PLAYER_BULLET_SPEED, true);
+    if (this.shootCooldown > 0) return [];
+    const wt = CONFIG.WEAPON_TYPES[this.weaponType];
+    this.shootCooldown = wt.cooldown;
+    const bx = this.x;
+    const by = this.y - this.height / 2;
+    const speed = CONFIG.PLAYER_BULLET_SPEED;
+
+    if (this.weaponType === 'SUPER_LASER') {
+      return [new Bullet(bx, by, 0, -speed * 1.4, true, 'SUPER_LASER')];
+    } else if (this.weaponType === 'SPREAD') {
+      return [-45, -22, 0, 22, 45].map(deg => {
+        const rad = deg * Math.PI / 180;
+        return new Bullet(bx, by, Math.sin(rad) * speed, -Math.cos(rad) * speed, true, 'SPREAD');
+      });
     }
-    return null;
+    return [new Bullet(bx, by, 0, -speed, true, 'BASIC')];
+  }
+
+  collectPowerUp(type) {
+    this.weaponType = type;
+    this.weaponTimer = CONFIG.POWERUP_DURATION;
   }
 
   hit() {
@@ -300,7 +350,7 @@ class EnemyGrid {
     const candidates = [...bottomMap.values()];
     if (candidates.length === 0) return null;
     const shooter = candidates[Math.floor(Math.random() * candidates.length)];
-    return new Bullet(shooter.x, shooter.bottom, CONFIG.ENEMY_BULLET_SPEED, false);
+    return new Bullet(shooter.x, shooter.bottom, 0, CONFIG.ENEMY_BULLET_SPEED, false);
   }
 
   hasReachedBottom() {
@@ -472,5 +522,75 @@ class BonusShip {
 
   draw(ctx) {
     ctx.drawImage(Sprites.bonusShip(), this.left, this.top);
+  }
+}
+
+// ─── PowerUp ──────────────────────────────────────────────────────────────────
+class PowerUp {
+  constructor(x) {
+    this.x = x;
+    this.y = -CONFIG.POWERUP_SIZE;
+    this.vy = CONFIG.POWERUP_FALL_SPEED;
+    this.size = CONFIG.POWERUP_SIZE;
+    this.type = Math.random() < 0.5 ? 'SUPER_LASER' : 'SPREAD';
+    this.dead = false;
+    this.animTimer = 0;
+  }
+
+  update(dt) {
+    this.y += this.vy * dt;
+    this.animTimer += dt * 1000;
+    if (this.y > CONFIG.HEIGHT + this.size) this.dead = true;
+  }
+
+  get left()   { return this.x - this.size / 2; }
+  get right()  { return this.x + this.size / 2; }
+  get top()    { return this.y - this.size / 2; }
+  get bottom() { return this.y + this.size / 2; }
+
+  draw(ctx) {
+    const cfg = CONFIG.WEAPON_TYPES[this.type];
+    const glow = (Math.sin(this.animTimer * 0.004) + 1) / 2;
+    const s = this.size;
+    const lx = this.left;
+    const ty = this.top;
+
+    // Outer glow
+    ctx.save();
+    ctx.globalAlpha = 0.2 + glow * 0.4;
+    ctx.fillStyle = cfg.color;
+    ctx.fillRect(lx - 4, ty - 4, s + 8, s + 8);
+    ctx.globalAlpha = 1;
+
+    // Border box
+    ctx.fillStyle = cfg.color;
+    ctx.fillRect(lx, ty, s, s);
+
+    // Inner background
+    ctx.fillStyle = '#000820';
+    ctx.fillRect(lx + 2, ty + 2, s - 4, s - 4);
+
+    // Weapon icon
+    ctx.fillStyle = cfg.color;
+    if (this.type === 'SUPER_LASER') {
+      // Single thick beam
+      ctx.fillRect(this.x - 1, ty + 4, 2, s - 8);
+      ctx.fillRect(this.x - 3, ty + 4, 6, 2);
+    } else {
+      // 5-way spread lines
+      const len = 7;
+      const cy = this.y + 3;
+      for (const deg of [-45, -22, 0, 22, 45]) {
+        const rad = deg * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(this.x, cy);
+        ctx.lineTo(this.x + Math.sin(rad) * len, cy - Math.cos(rad) * len);
+        ctx.strokeStyle = cfg.color;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
   }
 }
