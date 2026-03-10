@@ -509,6 +509,92 @@ const Sprites = (() => {
     }
   }
 
+  // Fortress body (50×16 grid, scale 4 → 200×64)
+  function _drawFortressBody(ctx) {
+    const s = 4;
+    const W = 50, H = 16;
+    const grid = [];
+    for (let r = 0; r < H; r++) {
+      const row = [];
+      for (let c = 0; c < W; c++) {
+        if (r === 0) {
+          row.push(Math.floor(c / 2) % 2 === 0 ? 1 : 0); // battlements: alternating 2-wide
+        } else if (r >= 5 && r <= 10 && c >= 21 && c <= 28) {
+          row.push(0); // central window
+        } else {
+          row.push(1);
+        }
+      }
+      grid.push(row);
+    }
+    pixels(ctx, grid, CONFIG.FORTRESS_COLOR, s);
+    // Horizontal panel stripes
+    ctx.fillStyle = '#556677';
+    for (const r of [3, 8, 12]) {
+      ctx.fillRect(2 * s, r * s, (W - 4) * s, s);
+    }
+    // Window frame highlights
+    ctx.fillStyle = '#aabbcc';
+    ctx.fillRect(20 * s, 4 * s, 10 * s, s); // top
+    ctx.fillRect(20 * s, 11 * s, 10 * s, s); // bottom
+    ctx.fillRect(20 * s, 4 * s, s, 8 * s); // left
+    ctx.fillRect(29 * s, 4 * s, s, 8 * s); // right
+    // Dark window interior
+    ctx.fillStyle = '#0a0e14';
+    ctx.fillRect(21 * s, 5 * s, 8 * s, 6 * s);
+  }
+
+  // Fortress turret (7×7 grid, scale 4 → 28×28)
+  function _drawFortressTurret(ctx) {
+    const s = 4;
+    const grid = [
+      [0,1,1,1,1,1,0],
+      [1,1,1,1,1,1,1],
+      [1,0,1,1,1,0,1],
+      [1,1,1,1,1,1,1],
+      [0,1,1,1,1,1,0],
+      [0,0,0,1,0,0,0],
+      [0,0,0,1,0,0,0],
+    ];
+    pixels(ctx, grid, CONFIG.FORTRESS_TURRET_COLOR, s);
+    // Loophole dark slots
+    ctx.fillStyle = '#223344';
+    ctx.fillRect(1 * s, 2 * s, s, s);
+    ctx.fillRect(5 * s, 2 * s, s, s);
+  }
+
+  // Fortress core (9×9 grid, scale 4 → 36×36) — octagon with radial gradient
+  function _drawFortressCore(ctx) {
+    const s = 4;
+    const W = 9, H = 9;
+    const grid = [
+      [0,0,1,1,1,1,1,0,0],
+      [0,1,1,1,1,1,1,1,0],
+      [1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1],
+      [0,1,1,1,1,1,1,1,0],
+      [0,0,1,1,1,1,1,0,0],
+    ];
+    const cx = W * s / 2;
+    const cy = H * s / 2;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * s / 2);
+    grad.addColorStop(0, '#ffcc00');
+    grad.addColorStop(0.5, '#ff8800');
+    grad.addColorStop(1, '#cc4400');
+    ctx.fillStyle = grad;
+    for (let r = 0; r < H; r++) {
+      for (let c = 0; c < W; c++) {
+        if (grid[r][c]) ctx.fillRect(c * s, r * s, s, s);
+      }
+    }
+    // Bright center highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillRect(3 * s, 3 * s, 3 * s, 3 * s);
+  }
+
   // Dreadnought laser beam — drawn directly to game ctx (not cached)
   function drawDreadnoughtLaser(ctx, dn) {
     if (!dn.laser) return;
@@ -581,5 +667,8 @@ const Sprites = (() => {
     swarmQueenOpen: () => get('swarmQueenOpen', 80, 60, drawSwarmQueenOpen),
     dreadnought: () => get('dreadnought', 192, 72, _drawDreadnought),
     dreadnoughtLaser: (ctx, dn) => drawDreadnoughtLaser(ctx, dn),
+    fortressBody:   () => get('fortressBody',   200, 64, _drawFortressBody),
+    fortressTurret: () => get('fortressTurret',  28, 28, _drawFortressTurret),
+    fortressCore:   () => get('fortressCore',    36, 36, _drawFortressCore),
   };
 })();

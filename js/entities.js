@@ -1186,3 +1186,214 @@ class DreadnoughtGrid {
     if (!this.dreadnought.dead) this.dreadnought.draw(ctx);
   }
 }
+
+// ─── FortressTurret ───────────────────────────────────────────────────────────
+class FortressTurret {
+  constructor(x, y, index, level, diffMode) {
+    this.x = x;
+    this.y = y;
+    this.width = 28;
+    this.height = 28;
+    this.isFortressTurret = true;
+    this.dead = false;
+
+    const tier = Math.floor(level / 4);
+    this.hp = CONFIG.FORTRESS_TURRET_HP_BASE + (tier - 1) * CONFIG.FORTRESS_TURRET_HP_PER_LEVEL;
+    this.maxHp = this.hp;
+    this.points = CONFIG.FORTRESS_TURRET_POINTS;
+    this.color = CONFIG.FORTRESS_TURRET_COLOR;
+
+    // Stagger timers: turret 3 fires first at 500ms, turret 0 fires at 2000ms
+    this._shootTimer = CONFIG.FORTRESS_TURRET_SHOOT_INTERVAL - index * 500;
+  }
+
+  get left()   { return this.x - this.width / 2; }
+  get right()  { return this.x + this.width / 2; }
+  get top()    { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  update(dt, playerX) {
+    this._shootTimer -= dt * 1000;
+    if (this._shootTimer <= 0) {
+      this._shootTimer = CONFIG.FORTRESS_TURRET_SHOOT_INTERVAL;
+      const tx = playerX != null ? playerX : CONFIG.WIDTH / 2;
+      const dx = tx - this.x;
+      const dy = CONFIG.PLAYER_Y - this.bottom;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const spd = CONFIG.ENEMY_BULLET_SPEED;
+      return new Bullet(this.x, this.bottom, (dx / dist) * spd, (dy / dist) * spd, false);
+    }
+    return null;
+  }
+
+  draw(ctx) {
+    ctx.drawImage(Sprites.fortressTurret(), this.left, this.top);
+
+    const barW = this.width;
+    const barX = this.left;
+    const barY = this.top - 8;
+    const hpFrac = this.hp / this.maxHp;
+    ctx.fillStyle = '#223344';
+    ctx.fillRect(barX, barY, barW, 4);
+    ctx.fillStyle = hpFrac > 0.5 ? '#aabbcc' : hpFrac > 0.25 ? '#ff8800' : '#ff2200';
+    ctx.fillRect(barX, barY, Math.max(0, barW * hpFrac), 4);
+    ctx.strokeStyle = '#445566';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, 4);
+  }
+}
+
+// ─── FortressCore ─────────────────────────────────────────────────────────────
+class FortressCore {
+  constructor(x, y, level) {
+    this.x = x;
+    this.y = y;
+    this.width = 36;
+    this.height = 36;
+    this.isFortressCore = true;
+    this.dead = false;
+
+    const tier = Math.floor(level / 4);
+    this.hp = CONFIG.FORTRESS_CORE_HP_BASE + (tier - 1) * CONFIG.FORTRESS_CORE_HP_PER_LEVEL;
+    this.maxHp = this.hp;
+    this.points = CONFIG.FORTRESS_POINTS;
+    this.color = CONFIG.FORTRESS_CORE_COLOR;
+
+    this._shootTimer = CONFIG.FORTRESS_CORE_SHOOT_INTERVAL * 0.5;
+    this._pendingBullets = [];
+    this._animTimer = 0;
+  }
+
+  get left()   { return this.x - this.width / 2; }
+  get right()  { return this.x + this.width / 2; }
+  get top()    { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  update(dt) {
+    const ms = dt * 1000;
+    this._animTimer += ms;
+    this._shootTimer -= ms;
+    if (this._shootTimer <= 0) {
+      this._shootTimer = CONFIG.FORTRESS_CORE_SHOOT_INTERVAL;
+      const spd = CONFIG.ENEMY_BULLET_SPEED;
+      for (let i = 0; i < 7; i++) {
+        const angle = (-40 + i * (80 / 6)) * Math.PI / 180;
+        this._pendingBullets.push(
+          new Bullet(this.x, this.bottom, Math.sin(angle) * spd, Math.cos(angle) * spd, false)
+        );
+      }
+    }
+  }
+
+  draw(ctx) {
+    // Pulsing glow
+    const pulse = (Math.sin(this._animTimer * 0.006) + 1) / 2;
+    ctx.save();
+    ctx.globalAlpha = 0.3 + pulse * 0.5;
+    ctx.fillStyle = CONFIG.FORTRESS_CORE_COLOR;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.drawImage(Sprites.fortressCore(), this.left, this.top);
+
+    const barW = this.width;
+    const barX = this.left;
+    const barY = this.top - 10;
+    const hpFrac = this.hp / this.maxHp;
+    ctx.fillStyle = '#442200';
+    ctx.fillRect(barX, barY, barW, 5);
+    ctx.fillStyle = hpFrac > 0.5 ? '#ff8800' : hpFrac > 0.25 ? '#ff4400' : '#ff2200';
+    ctx.fillRect(barX, barY, Math.max(0, barW * hpFrac), 5);
+    ctx.strokeStyle = '#884400';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, 5);
+  }
+}
+
+// ─── Fortress ─────────────────────────────────────────────────────────────────
+class Fortress {
+  constructor(level, diffMode) {
+    this.x = CONFIG.WIDTH / 2;
+    this.y = 68;
+    this.width = 200;
+    this.height = 64;
+
+    const turretY = this.y + this.height / 2 + 14;
+    this.turrets = [-80, -27, 27, 80].map((ox, i) =>
+      new FortressTurret(this.x + ox, turretY, i, level, diffMode)
+    );
+    this.core = new FortressCore(this.x, this.y, level);
+    this._pendingBullets = [];
+  }
+
+  update(dt, playerX) {
+    this._pendingBullets = [];
+    const allTurretsDead = this.turrets.every(t => t.dead);
+
+    for (const t of this.turrets) {
+      if (!t.dead) {
+        const b = t.update(dt, playerX);
+        if (b) this._pendingBullets.push(b);
+      }
+    }
+
+    if (allTurretsDead && !this.core.dead) {
+      this.core.update(dt, playerX);
+      if (this.core._pendingBullets.length > 0) {
+        this._pendingBullets.push(...this.core._pendingBullets);
+        this.core._pendingBullets = [];
+      }
+    }
+  }
+
+  draw(ctx) {
+    ctx.drawImage(Sprites.fortressBody(), this.x - this.width / 2, this.y - this.height / 2);
+
+    for (const t of this.turrets) {
+      if (!t.dead) t.draw(ctx);
+    }
+
+    if (this.turrets.every(t => t.dead) && !this.core.dead) {
+      this.core.draw(ctx);
+    }
+  }
+}
+
+// ─── FortressGrid ─────────────────────────────────────────────────────────────
+// Drop-in replacement for EnemyGrid on levels % 4 === 0.
+class FortressGrid {
+  constructor(level, diffMode) {
+    this.fortress = new Fortress(level, diffMode);
+    this._bulletQueue = [];
+  }
+
+  get alive() {
+    const liveTurrets = this.fortress.turrets.filter(t => !t.dead);
+    if (liveTurrets.length > 0) return liveTurrets;
+    if (!this.fortress.core.dead) return [this.fortress.core];
+    return [];
+  }
+
+  get count() {
+    return this.alive.length;
+  }
+
+  update(dt, playerX) {
+    this.fortress.update(dt, playerX);
+    if (this.fortress._pendingBullets.length > 0) {
+      this._bulletQueue.push(...this.fortress._pendingBullets);
+      this.fortress._pendingBullets = [];
+    }
+    return this._bulletQueue.shift() || null;
+  }
+
+  hasReachedBottom() {
+    return false;
+  }
+
+  draw(ctx) {
+    this.fortress.draw(ctx);
+  }
+}

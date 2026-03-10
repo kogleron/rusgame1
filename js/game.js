@@ -123,12 +123,14 @@ class Game {
     if (!skipBgCycle) Background.cycleTheme();
     this.player = new Player();
     this.player.upgradeDoubleGun = this.upgradeDoubleGun;
-    this.enemyGrid = (this.level % 3 === 0)
-      ? new DreadnoughtGrid(this.level, this.difficultyMode)
-      : (this.level % 2 === 0)
-        ? new SwarmQueenGrid(this.level, this.difficultyMode)
-        : new EnemyGrid(this.level, this.difficultyMode);
-    this.bossAnnounce = (this.level % 3 === 0 || this.level % 2 === 0) ? 3000 : 0;
+    this.enemyGrid = (this.level % 4 === 0)
+      ? new FortressGrid(this.level, this.difficultyMode)
+      : (this.level % 3 === 0)
+        ? new DreadnoughtGrid(this.level, this.difficultyMode)
+        : (this.level % 2 === 0)
+          ? new SwarmQueenGrid(this.level, this.difficultyMode)
+          : new EnemyGrid(this.level, this.difficultyMode);
+    this.bossAnnounce = (this.level % 4 === 0 || this.level % 3 === 0 || this.level % 2 === 0) ? 3000 : 0;
     this.bullets = [];
     this.particles = [];
     this.scorePopups = [];
@@ -163,7 +165,24 @@ class Game {
       const dx = enemy.x - cx;
       const dy = enemy.y - cy;
       if (dx * dx + dy * dy <= r2) {
-        if (enemy.isDreadnought) {
+        if (enemy.isFortressTurret || enemy.isFortressCore) {
+          enemy.hp -= 5;
+          this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY * 2));
+          if (enemy.hp <= 0) {
+            enemy.dead = true;
+            this.score += enemy.points;
+            if (this.score > this.hiScore) this.hiScore = this.score;
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
+            if (enemy.isFortressCore) {
+              this._dropFortressRewards(enemy.x, enemy.y);
+              this._registerKill();
+            } else {
+              this.coins.push(new Coin(enemy.x, enemy.y));
+            }
+          } else {
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: 'BOMB HIT', life: 800, color: '#aabbcc' });
+          }
+        } else if (enemy.isDreadnought) {
           enemy.hp -= 5;
           this.particles.push(...spawnParticles(enemy.x, enemy.y, '#66ddff', CONFIG.PARTICLE_COUNT_ENEMY * 2));
           if (enemy.hp <= 0) {
@@ -220,6 +239,12 @@ class Game {
   }
 
   _dropDreadnoughtRewards(x, y) {
+    for (let i = -2; i <= 2; i++) this.coins.push(new Coin(x + i * 18, y));
+    this.powerups.push(new PowerUp(x - 20));
+    this.powerups.push(new PowerUp(x + 20));
+  }
+
+  _dropFortressRewards(x, y) {
     for (let i = -2; i <= 2; i++) this.coins.push(new Coin(x + i * 18, y));
     this.powerups.push(new PowerUp(x - 20));
     this.powerups.push(new PowerUp(x + 20));
@@ -578,7 +603,34 @@ class Game {
       for (const enemy of this.enemyGrid.alive) {
         if (bullet.dead) break;
         if (this._aabb(bullet, enemy)) {
-          if (enemy.isDreadnought) {
+          if (enemy.isFortressTurret) {
+            bullet.dead = true;
+            enemy.hp--;
+            this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+            if (enemy.hp <= 0) {
+              enemy.dead = true;
+              this.score += CONFIG.FORTRESS_TURRET_POINTS;
+              if (this.score > this.hiScore) this.hiScore = this.score;
+              this.coins.push(new Coin(enemy.x, enemy.y));
+              this.scorePopups.push({ x: enemy.x, y: enemy.y, value: CONFIG.FORTRESS_TURRET_POINTS, life: 800 });
+            } else {
+              this.scorePopups.push({ x: bullet.x, y: bullet.y, value: 'HIT', life: 400, color: '#aabbcc' });
+            }
+          } else if (enemy.isFortressCore) {
+            bullet.dead = true;
+            enemy.hp--;
+            this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+            if (enemy.hp <= 0) {
+              enemy.dead = true;
+              this.score += CONFIG.FORTRESS_POINTS;
+              if (this.score > this.hiScore) this.hiScore = this.score;
+              this.scorePopups.push({ x: enemy.x, y: enemy.y, value: CONFIG.FORTRESS_POINTS, life: 1500 });
+              this._dropFortressRewards(enemy.x, enemy.y);
+              this._registerKill();
+            } else {
+              this.scorePopups.push({ x: bullet.x, y: bullet.y, value: 'HIT', life: 500, color: '#ffaa44' });
+            }
+          } else if (enemy.isDreadnought) {
             bullet.dead = true;
             enemy.hp--;
             this.particles.push(...spawnParticles(enemy.x, enemy.y, '#66ddff', CONFIG.PARTICLE_COUNT_ENEMY));
@@ -841,13 +893,14 @@ class Game {
     // Boss announce overlay
     if (this.bossAnnounce > 0) {
       const alpha = Math.min(1, this.bossAnnounce / 600);
-      const isDreadnoughtLevel = this.level % 3 === 0;
-      const bossName = isDreadnoughtLevel ? 'DREADNOUGHT' : 'SWARM QUEEN';
-      const bossColor = isDreadnoughtLevel ? '#66ddff' : '#ff88ff';
+      const isFortress    = this.level % 4 === 0;
+      const isDreadnought = !isFortress && this.level % 3 === 0;
+      const bossName  = isFortress ? 'FORTRESS' : isDreadnought ? 'DREADNOUGHT' : 'SWARM QUEEN';
+      const bossColor = isFortress ? '#aabbcc'  : isDreadnought ? '#66ddff'     : '#ff88ff';
       UI.text(ctx, 'BOSS BATTLE', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 18, {
-        color: isDreadnoughtLevel ? '#00ccff' : '#ff44cc',
+        color: isFortress ? '#8899aa' : isDreadnought ? '#00ccff' : '#ff44cc',
         size: 22, alpha,
-        shadow: isDreadnoughtLevel ? '#002244' : '#660033',
+        shadow: isFortress ? '#112233' : isDreadnought ? '#002244' : '#660033',
       });
       UI.text(ctx, bossName, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 18, {
         color: bossColor, size: 14, alpha,
