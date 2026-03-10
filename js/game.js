@@ -58,7 +58,12 @@ class Game {
     // Upgrades
     this.upgradeDoubleGun = false;
 
+    // Cheat codes
+    this.cheatBuffer = '';
+    this.cheatLevel = 0;
+
     // UI state
+    this.bossAnnounce = 0;
     this.stars = UI.createStars();
     this.levelClearTimer = 0;
     this.levelClearDelay = 2500;
@@ -97,9 +102,9 @@ class Game {
 
   // ─── State transitions ───────────────────────────────────────────────────────
 
-  _startGame() {
+  _startGame(startLevel = 1) {
     this.score = 0;
-    this.level = 1;
+    this.level = startLevel;
     this.coinCount = 0;
     this.upgradeDoubleGun = false;
     this.comboCount = 0;
@@ -118,7 +123,10 @@ class Game {
     if (!skipBgCycle) Background.cycleTheme();
     this.player = new Player();
     this.player.upgradeDoubleGun = this.upgradeDoubleGun;
-    this.enemyGrid = new EnemyGrid(this.level, this.difficultyMode);
+    this.enemyGrid = this.level % 2 === 0
+      ? new SwarmQueenGrid(this.level, this.difficultyMode)
+      : new EnemyGrid(this.level, this.difficultyMode);
+    this.bossAnnounce = this.level % 2 === 0 ? 3000 : 0;
     this.bullets = [];
     this.particles = [];
     this.scorePopups = [];
@@ -153,13 +161,28 @@ class Game {
       const dx = enemy.x - cx;
       const dy = enemy.y - cy;
       if (dx * dx + dy * dy <= r2) {
-        enemy.dead = true;
-        this.score += enemy.points;
-        if (this.score > this.hiScore) this.hiScore = this.score;
-        this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
-        this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
-        if (Math.random() < CONFIG.COIN_DROP_CHANCE) {
-          this.coins.push(new Coin(enemy.x, enemy.y));
+        if (enemy.isQueen) {
+          enemy.hp -= 5;
+          this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY * 2));
+          if (enemy.hp <= 0) {
+            enemy.dead = true;
+            this.score += enemy.points;
+            if (this.score > this.hiScore) this.hiScore = this.score;
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 1200 });
+            this._dropQueenRewards(enemy.x, enemy.y);
+            this._registerKill();
+          } else {
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: 'BOMB HIT', life: 800, color: '#ff88ff' });
+          }
+        } else {
+          enemy.dead = true;
+          this.score += enemy.points;
+          if (this.score > this.hiScore) this.hiScore = this.score;
+          this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+          this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
+          if (Math.random() < CONFIG.COIN_DROP_CHANCE) {
+            this.coins.push(new Coin(enemy.x, enemy.y));
+          }
         }
       }
     }
@@ -174,6 +197,11 @@ class Game {
     }
 
     this.bombBlast = { cx, cy, timer: 0 };
+  }
+
+  _dropQueenRewards(x, y) {
+    for (let i = -1; i <= 1; i++) this.coins.push(new Coin(x + i * 22, y));
+    this.powerups.push(new PowerUp(x));
   }
 
   _newPowerupInterval() {
@@ -237,7 +265,7 @@ class Game {
     }
   }
 
-  _updateMenu() {
+  _updateMenu(dt) {
     if (this.input.isJustPressed('ArrowLeft') || this.input.isJustPressed('KeyA')) {
       this.difficultyMode = (this.difficultyMode - 1 + 3) % 3;
     }
@@ -254,8 +282,29 @@ class Game {
       this.menuBgTheme = this.menuBgTheme >= bgCount - 1 ? -1 : this.menuBgTheme + 1;
     }
 
+    // Cheat code input (track letters A-Z and digits 1-9)
+    for (let c = 65; c <= 90; c++) {
+      if (this.input.isJustPressed('Key' + String.fromCharCode(c))) {
+        this.cheatBuffer = (this.cheatBuffer + String.fromCharCode(c)).slice(-8);
+      }
+    }
+    for (let d = 1; d <= 9; d++) {
+      if (this.input.isJustPressed('Digit' + d)) {
+        this.cheatBuffer = (this.cheatBuffer + d).slice(-8);
+      }
+    }
+    // Pattern: BOSS1–BOSS9 → start at level 2, 4, 6, ..., 18
+    const bossMatch = this.cheatBuffer.match(/BOSS([1-9])$/);
+    if (bossMatch) {
+      this.cheatLevel = parseInt(bossMatch[1]) * 2;
+      this.cheatBuffer = '';
+    }
+
     if (this.input.isEnter()) {
-      this._startGame();
+      const level = this.cheatLevel > 0 ? this.cheatLevel : 1;
+      this.cheatLevel = 0;
+      this.cheatBuffer = '';
+      this._startGame(level);
     }
   }
 
@@ -377,8 +426,11 @@ class Game {
       this._triggerBomb();
     }
 
+    // Boss announce countdown
+    if (this.bossAnnounce > 0) this.bossAnnounce -= dt * 1000;
+
     // Enemy grid
-    const enemyBullet = this.enemyGrid.update(dt);
+    const enemyBullet = this.enemyGrid.update(dt, this.player ? this.player.x : CONFIG.WIDTH / 2);
     if (enemyBullet) this.bullets.push(enemyBullet);
 
     // Bullets
@@ -492,16 +544,34 @@ class Game {
       for (const enemy of this.enemyGrid.alive) {
         if (bullet.dead) break;
         if (this._aabb(bullet, enemy)) {
-          if (!bullet.piercing) bullet.dead = true;
-          enemy.dead = true;
-          this.score += enemy.points;
-          if (this.score > this.hiScore) this.hiScore = this.score;
-          this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
-          this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
-          if (Math.random() < CONFIG.COIN_DROP_CHANCE) {
-            this.coins.push(new Coin(enemy.x, enemy.y));
+          if (enemy.isQueen) {
+            bullet.dead = true;  // queen surface stops all bullets
+            if (enemy.vulnerable) {
+              enemy.hp--;
+              this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+              if (enemy.hp <= 0) {
+                enemy.dead = true;
+                this.score += enemy.points;
+                if (this.score > this.hiScore) this.hiScore = this.score;
+                this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 1200 });
+                this._dropQueenRewards(enemy.x, enemy.y);
+                this._registerKill();
+              } else {
+                this.scorePopups.push({ x: enemy.x, y: enemy.y, value: 'HIT', life: 600, color: '#ff88ff' });
+              }
+            }
+          } else {
+            if (!bullet.piercing) bullet.dead = true;
+            enemy.dead = true;
+            this.score += enemy.points;
+            if (this.score > this.hiScore) this.hiScore = this.score;
+            this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: enemy.points, life: 800 });
+            if (Math.random() < CONFIG.COIN_DROP_CHANCE) {
+              this.coins.push(new Coin(enemy.x, enemy.y));
+            }
+            this._registerKill();
           }
-          this._registerKill();
         }
       }
 
@@ -597,6 +667,15 @@ class Game {
     switch (this.state) {
       case STATES.MENU:
         UI.drawMenu(ctx, this.stars, Date.now(), this.difficultyMode, this.menuBgTheme);
+        if (this.cheatLevel > 0) {
+          const pulse = 0.7 + 0.3 * Math.sin(Date.now() * 0.01);
+          UI.text(ctx, `CHEAT: BOSS ${this.cheatLevel / 2}  (LEVEL ${this.cheatLevel})`, CONFIG.WIDTH / 2, CONFIG.HEIGHT - 58, {
+            color: '#ff44cc', size: 12, alpha: pulse, shadow: '#440033',
+          });
+          UI.text(ctx, 'PRESS ENTER TO START', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 38, {
+            color: '#ffdd00', size: 9, alpha: pulse,
+          });
+        }
         break;
 
       case STATES.PLAYING:
@@ -706,6 +785,17 @@ class Game {
 
     // Particles
     for (const p of this.particles) p.draw(ctx);
+
+    // Boss announce overlay
+    if (this.bossAnnounce > 0) {
+      const alpha = Math.min(1, this.bossAnnounce / 600);
+      UI.text(ctx, 'BOSS BATTLE', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 18, {
+        color: '#ff44cc', size: 22, alpha, shadow: '#660033',
+      });
+      UI.text(ctx, 'SWARM QUEEN', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 18, {
+        color: '#ff88ff', size: 14, alpha,
+      });
+    }
 
     // Score popups
     for (const sp of this.scorePopups) {

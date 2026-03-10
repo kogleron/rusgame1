@@ -336,6 +336,96 @@ const Sprites = (() => {
     ctx.fillRect(0, 0, 3, 3);
   }
 
+  // Swarm Drone (20x20) — small purple minion
+  function drawSwarmDrone(ctx) {
+    const s = 2;
+    const grid = [
+      [0,0,1,1,1,1,1,1,0,0],
+      [0,1,1,0,1,1,0,1,1,0],
+      [1,1,1,1,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1],
+      [0,1,1,1,1,1,1,1,1,0],
+      [0,0,1,0,1,1,0,1,0,0],
+      [0,0,0,1,0,0,1,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0],
+    ];
+    pixels(ctx, grid, CONFIG.SWARM_DRONE_COLOR, s);
+    // Eye glow
+    ctx.fillStyle = '#ff44cc';
+    ctx.fillRect(2 * s, 1 * s, s, s);
+    ctx.fillRect(6 * s, 1 * s, s, s);
+  }
+
+  // Swarm Queen body grid (20 cols × 15 rows, scale 4 → 80×60)
+  function _queenBodyGrid() {
+    return [
+      [0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0],  // antennae tips
+      [0,0,0,0,0,1,1,1,0,0,0,0,1,1,1,0,0,0,0,0],
+      [0,0,0,0,1,1,1,1,1,0,0,1,1,1,1,1,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0],  // body top
+      [0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [1,1,1,1,0,0,1,1,1,1,1,1,1,1,0,0,1,1,1,1],  // eye sockets
+      [1,1,1,1,0,0,1,1,1,1,1,1,1,1,0,0,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],  // mid section
+      [1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1],  // belly slit
+      [1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],  // lower section
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0],  // legs
+      [0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0],
+    ];
+  }
+
+  function _drawQueenBase(ctx) {
+    const s = 4;
+    pixels(ctx, _queenBodyGrid(), '#cc22aa', s);
+    // Eyes
+    ctx.fillStyle = '#ff66dd';
+    ctx.fillRect(4 * s, 6 * s, 2 * s, 2 * s);
+    ctx.fillRect(14 * s, 6 * s, 2 * s, 2 * s);
+    ctx.fillStyle = '#ffccee';
+    ctx.fillRect(4 * s, 6 * s, s, s);
+    ctx.fillRect(14 * s, 6 * s, s, s);
+    // Antenna tips
+    ctx.fillStyle = '#ff88ff';
+    ctx.fillRect(6 * s, 0, s, s);
+    ctx.fillRect(13 * s, 0, s, s);
+  }
+
+  // Swarm Queen — invulnerable (armored belly)
+  function drawSwarmQueenClosed(ctx) {
+    const s = 4;
+    _drawQueenBase(ctx);
+    // Armored belly
+    ctx.fillStyle = '#770033';
+    ctx.fillRect(6 * s, 9 * s, 8 * s, 2 * s);
+    // Armor rivets
+    ctx.fillStyle = '#aa0055';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect((7 + i * 2) * s, 9 * s + s, s, s / 2);
+    }
+  }
+
+  // Swarm Queen — vulnerable (glowing open belly)
+  function drawSwarmQueenOpen(ctx) {
+    const s = 4;
+    _drawQueenBase(ctx);
+    // Glowing belly core
+    const cx = 10 * s;
+    const cy = 9 * s + s;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 5 * s);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.35, 'rgba(255,136,255,0.85)');
+    grad.addColorStop(1, 'rgba(255,68,204,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Shield base shape (64x48)
   function drawShieldBase(ctx) {
     const s = 2;
@@ -388,5 +478,8 @@ const Sprites = (() => {
     superLaserBullet: () => get('superLaserBullet', 6, 20, drawSuperLaserBullet),
     spreadBullet: () => get('spreadBullet', 3, 10, drawSpreadBullet),
     shieldBase: () => get('shieldBase', 64, 48, drawShieldBase),
+    swarmDrone: () => get('swarmDrone', 20, 20, drawSwarmDrone),
+    swarmQueenClosed: () => get('swarmQueenClosed', 80, 60, drawSwarmQueenClosed),
+    swarmQueenOpen: () => get('swarmQueenOpen', 80, 60, drawSwarmQueenOpen),
   };
 })();

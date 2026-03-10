@@ -787,3 +787,220 @@ class PowerUp {
     ctx.restore();
   }
 }
+
+// ─── SwarmDrone ───────────────────────────────────────────────────────────────
+class SwarmDrone {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this._startX = x;
+    this.width = 20;
+    this.height = 20;
+    this.vy = CONFIG.SWARM_DRONE_SPEED;
+    this.points = CONFIG.SWARM_DRONE_POINTS;
+    this.color = CONFIG.SWARM_DRONE_COLOR;
+    this._sineTimer = 0;
+    this._sinePhase = Math.random() * Math.PI * 2;
+    this._shootTimer = 1500 + Math.random() * 2500;
+    this.dead = false;
+  }
+
+  update(dt) {
+    this._sineTimer += dt * 1000;
+    this.y += this.vy * dt;
+    this.x = this._startX + Math.sin(this._sineTimer * 0.002 + this._sinePhase) * 22;
+    if (this.y > CONFIG.HEIGHT + 30) this.dead = true;
+
+    this._shootTimer -= dt * 1000;
+    if (this._shootTimer <= 0) {
+      this._shootTimer = 3000 + Math.random() * 2000;
+      return new Bullet(this.x, this.bottom, 0, CONFIG.ENEMY_BULLET_SPEED, false);
+    }
+    return null;
+  }
+
+  get left()   { return this.x - this.width / 2; }
+  get right()  { return this.x + this.width / 2; }
+  get top()    { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  draw(ctx) {
+    ctx.drawImage(Sprites.swarmDrone(), this.left, this.top);
+  }
+}
+
+// ─── SwarmQueen ───────────────────────────────────────────────────────────────
+class SwarmQueen {
+  constructor(level, diffMode) {
+    this.width = 80;
+    this.height = 60;
+    this.x = CONFIG.WIDTH / 2;
+    this.y = 130;
+    this.hp = CONFIG.SWARM_QUEEN_HP_BASE + Math.max(0, level - 2) * CONFIG.SWARM_QUEEN_HP_PER_LEVEL;
+    this.maxHp = this.hp;
+    this.points = CONFIG.SWARM_QUEEN_POINTS;
+    this.color = CONFIG.SWARM_QUEEN_COLOR;
+    this.dead = false;
+    this.isQueen = true;
+    this.vulnerable = false;
+
+    const mode = CONFIG.DIFFICULTY_MODES[diffMode];
+    this._shootInterval = Math.max(800, CONFIG.SWARM_QUEEN_SHOOT_INTERVAL * mode.shootScale);
+    this._shootTimer = this._shootInterval * 0.5;
+    this._spawnTimer = 0;
+    this._vulnTimer = 0;
+    this._sineTimer = 0;
+    this._animTimer = 0;
+    this._pendingBullets = [];
+    this._pendingDrones = [];
+  }
+
+  update(dt, playerX) {
+    const ms = dt * 1000;
+    this._sineTimer += ms;
+    this._animTimer += ms;
+
+    // Sinusoidal horizontal drift
+    this.x = CONFIG.WIDTH / 2 + Math.sin(this._sineTimer * 0.0008) * 220;
+
+    // Vulnerability cycle: last VULN_DURATION ms of each cycle = open
+    this._vulnTimer += ms;
+    if (this._vulnTimer >= CONFIG.SWARM_QUEEN_VULN_CYCLE) this._vulnTimer = 0;
+    this.vulnerable = this._vulnTimer >= (CONFIG.SWARM_QUEEN_VULN_CYCLE - CONFIG.SWARM_QUEEN_VULN_DURATION);
+
+    // Shooting
+    this._shootTimer += ms;
+    if (this._shootTimer >= this._shootInterval) {
+      this._shootTimer = 0;
+      this._fireAtPlayer(playerX);
+    }
+
+    // Drone spawning
+    this._spawnTimer += ms;
+    if (this._spawnTimer >= CONFIG.SWARM_QUEEN_SPAWN_INTERVAL) {
+      this._spawnTimer = 0;
+      this._spawnDrones();
+    }
+  }
+
+  _fireAtPlayer(playerX) {
+    const spd = CONFIG.ENEMY_BULLET_SPEED * 1.2;
+    const tx = playerX != null ? playerX : CONFIG.WIDTH / 2;
+    const dx = tx - this.x;
+    const dy = CONFIG.PLAYER_Y - this.bottom;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const nx = dx / dist;
+    const ny = dy / dist;
+
+    for (const off of [-0.35, 0, 0.35]) {
+      const c = Math.cos(off), s = Math.sin(off);
+      this._pendingBullets.push(
+        new Bullet(this.x, this.bottom, (nx * c - ny * s) * spd, (nx * s + ny * c) * spd, false)
+      );
+    }
+  }
+
+  _spawnDrones() {
+    for (let i = -1; i <= 1; i++) {
+      this._pendingDrones.push(new SwarmDrone(this.x + i * 28, this.bottom + 4));
+    }
+  }
+
+  get left()   { return this.x - this.width / 2; }
+  get right()  { return this.x + this.width / 2; }
+  get top()    { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  draw(ctx) {
+    // Vulnerability glow pulse (behind sprite)
+    if (this.vulnerable) {
+      const pulse = (Math.sin(this._animTimer * 0.015) + 1) / 2;
+      ctx.save();
+      ctx.globalAlpha = 0.25 + pulse * 0.45;
+      ctx.fillStyle = '#ff88ff';
+      ctx.beginPath();
+      ctx.arc(this.x, this.y + 10, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.drawImage(
+      this.vulnerable ? Sprites.swarmQueenOpen() : Sprites.swarmQueenClosed(),
+      this.left, this.top
+    );
+
+    // HP bar
+    const barW = this.width;
+    const barX = this.left;
+    const barY = this.top - 12;
+    const hpFrac = this.hp / this.maxHp;
+
+    ctx.fillStyle = '#440022';
+    ctx.fillRect(barX, barY, barW, 5);
+    ctx.fillStyle = hpFrac > 0.5 ? '#ff44cc' : hpFrac > 0.25 ? '#ff8800' : '#ff2200';
+    ctx.fillRect(barX, barY, Math.max(0, barW * hpFrac), 5);
+    ctx.strokeStyle = '#880044';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, 5);
+
+    // Label
+    ctx.save();
+    ctx.fillStyle = '#ff88ff';
+    ctx.font = "bold 7px 'Press Start 2P', monospace";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SWARM QUEEN', this.x, this.top - 20);
+    ctx.restore();
+  }
+}
+
+// ─── SwarmQueenGrid ───────────────────────────────────────────────────────────
+// Drop-in replacement for EnemyGrid on even levels.
+class SwarmQueenGrid {
+  constructor(level, diffMode) {
+    this.queen = new SwarmQueen(level, diffMode);
+    this.drones = [];
+    this._bulletQueue = [];
+  }
+
+  get alive() {
+    const result = this.drones.filter(d => !d.dead);
+    if (!this.queen.dead) result.push(this.queen);
+    return result;
+  }
+
+  get count() {
+    return this.alive.length;
+  }
+
+  update(dt, playerX) {
+    if (!this.queen.dead) {
+      this.queen.update(dt, playerX);
+      if (this.queen._pendingBullets.length > 0) {
+        this._bulletQueue.push(...this.queen._pendingBullets);
+        this.queen._pendingBullets = [];
+      }
+      if (this.queen._pendingDrones.length > 0) {
+        this.drones.push(...this.queen._pendingDrones);
+        this.queen._pendingDrones = [];
+      }
+    }
+
+    for (const drone of this.drones.filter(d => !d.dead)) {
+      const bullet = drone.update(dt);
+      if (bullet) this._bulletQueue.push(bullet);
+    }
+    this.drones = this.drones.filter(d => !d.dead);
+
+    return this._bulletQueue.shift() || null;
+  }
+
+  hasReachedBottom() {
+    return this.drones.some(d => d.bottom >= CONFIG.SHIELD_Y - 10);
+  }
+
+  draw(ctx) {
+    for (const drone of this.drones.filter(d => !d.dead)) drone.draw(ctx);
+    if (!this.queen.dead) this.queen.draw(ctx);
+  }
+}
