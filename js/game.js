@@ -123,10 +123,12 @@ class Game {
     if (!skipBgCycle) Background.cycleTheme();
     this.player = new Player();
     this.player.upgradeDoubleGun = this.upgradeDoubleGun;
-    this.enemyGrid = this.level % 2 === 0
-      ? new SwarmQueenGrid(this.level, this.difficultyMode)
-      : new EnemyGrid(this.level, this.difficultyMode);
-    this.bossAnnounce = this.level % 2 === 0 ? 3000 : 0;
+    this.enemyGrid = (this.level % 3 === 0)
+      ? new DreadnoughtGrid(this.level, this.difficultyMode)
+      : (this.level % 2 === 0)
+        ? new SwarmQueenGrid(this.level, this.difficultyMode)
+        : new EnemyGrid(this.level, this.difficultyMode);
+    this.bossAnnounce = (this.level % 3 === 0 || this.level % 2 === 0) ? 3000 : 0;
     this.bullets = [];
     this.particles = [];
     this.scorePopups = [];
@@ -161,7 +163,20 @@ class Game {
       const dx = enemy.x - cx;
       const dy = enemy.y - cy;
       if (dx * dx + dy * dy <= r2) {
-        if (enemy.isQueen) {
+        if (enemy.isDreadnought) {
+          enemy.hp -= 5;
+          this.particles.push(...spawnParticles(enemy.x, enemy.y, '#66ddff', CONFIG.PARTICLE_COUNT_ENEMY * 2));
+          if (enemy.hp <= 0) {
+            enemy.dead = true;
+            this.score += CONFIG.DREADNOUGHT_POINTS;
+            if (this.score > this.hiScore) this.hiScore = this.score;
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: CONFIG.DREADNOUGHT_POINTS, life: 1500 });
+            this._dropDreadnoughtRewards(enemy.x, enemy.y);
+            this._registerKill();
+          } else {
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: 'BOMB HIT', life: 800, color: '#66ddff' });
+          }
+        } else if (enemy.isQueen) {
           enemy.hp -= 5;
           this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY * 2));
           if (enemy.hp <= 0) {
@@ -202,6 +217,12 @@ class Game {
   _dropQueenRewards(x, y) {
     for (let i = -1; i <= 1; i++) this.coins.push(new Coin(x + i * 22, y));
     this.powerups.push(new PowerUp(x));
+  }
+
+  _dropDreadnoughtRewards(x, y) {
+    for (let i = -2; i <= 2; i++) this.coins.push(new Coin(x + i * 18, y));
+    this.powerups.push(new PowerUp(x - 20));
+    this.powerups.push(new PowerUp(x + 20));
   }
 
   _newPowerupInterval() {
@@ -433,6 +454,19 @@ class Game {
     const enemyBullet = this.enemyGrid.update(dt, this.player ? this.player.x : CONFIG.WIDTH / 2);
     if (enemyBullet) this.bullets.push(enemyBullet);
 
+    // Dreadnought laser damage
+    const dn = this.enemyGrid.dreadnought;
+    if (dn?.laser?.firing && this.player) {
+      const lx = dn.laser.x;
+      const hw = CONFIG.DREADNOUGHT_LASER_WIDTH / 2;
+      if (this.player.x > lx - hw && this.player.x < lx + hw) {
+        const wasHit = this.player.hit();
+        if (wasHit) {
+          this.particles.push(...spawnParticles(this.player.x, this.player.y, CONFIG.PLAYER_COLOR, 6));
+        }
+      }
+    }
+
     // Bullets
     for (const b of this.bullets) b.update(dt);
     this.bullets = this.bullets.filter(b => !b.dead);
@@ -544,7 +578,21 @@ class Game {
       for (const enemy of this.enemyGrid.alive) {
         if (bullet.dead) break;
         if (this._aabb(bullet, enemy)) {
-          if (enemy.isQueen) {
+          if (enemy.isDreadnought) {
+            bullet.dead = true;
+            enemy.hp--;
+            this.particles.push(...spawnParticles(enemy.x, enemy.y, '#66ddff', CONFIG.PARTICLE_COUNT_ENEMY));
+            if (enemy.hp <= 0) {
+              enemy.dead = true;
+              this.score += CONFIG.DREADNOUGHT_POINTS;
+              if (this.score > this.hiScore) this.hiScore = this.score;
+              this.scorePopups.push({ x: enemy.x, y: enemy.y, value: CONFIG.DREADNOUGHT_POINTS, life: 1500 });
+              this._dropDreadnoughtRewards(enemy.x, enemy.y);
+              this._registerKill();
+            } else {
+              this.scorePopups.push({ x: bullet.x, y: bullet.y, value: 'HIT', life: 500, color: '#66ddff' });
+            }
+          } else if (enemy.isQueen) {
             bullet.dead = true;  // queen surface stops all bullets
             if (enemy.vulnerable) {
               enemy.hp--;
@@ -720,6 +768,10 @@ class Game {
     // Shields
     for (const shield of this.shields) shield.draw(ctx);
 
+    // Dreadnought laser beam (drawn before enemies so it appears behind HUD elements)
+    const _dn = this.enemyGrid?.dreadnought;
+    if (_dn?.laser) Sprites.dreadnoughtLaser(ctx, _dn);
+
     // Enemies
     this.enemyGrid.draw(ctx);
 
@@ -789,11 +841,16 @@ class Game {
     // Boss announce overlay
     if (this.bossAnnounce > 0) {
       const alpha = Math.min(1, this.bossAnnounce / 600);
+      const isDreadnoughtLevel = this.level % 3 === 0;
+      const bossName = isDreadnoughtLevel ? 'DREADNOUGHT' : 'SWARM QUEEN';
+      const bossColor = isDreadnoughtLevel ? '#66ddff' : '#ff88ff';
       UI.text(ctx, 'BOSS BATTLE', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 18, {
-        color: '#ff44cc', size: 22, alpha, shadow: '#660033',
+        color: isDreadnoughtLevel ? '#00ccff' : '#ff44cc',
+        size: 22, alpha,
+        shadow: isDreadnoughtLevel ? '#002244' : '#660033',
       });
-      UI.text(ctx, 'SWARM QUEEN', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 18, {
-        color: '#ff88ff', size: 14, alpha,
+      UI.text(ctx, bossName, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 18, {
+        color: bossColor, size: 14, alpha,
       });
     }
 

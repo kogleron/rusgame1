@@ -1004,3 +1004,185 @@ class SwarmQueenGrid {
     if (!this.queen.dead) this.queen.draw(ctx);
   }
 }
+
+// ─── Dreadnought ──────────────────────────────────────────────────────────────
+// Heavy battleship boss — always damageable, multi-phase, laser attack.
+class Dreadnought {
+  constructor(level, diffMode) {
+    this.width = 192;
+    this.height = 72;
+    this.x = CONFIG.WIDTH / 2;
+    this.y = 90;
+    this.dead = false;
+    this.isDreadnought = true;
+
+    const tier = Math.floor(level / 3);
+    this.hp = CONFIG.DREADNOUGHT_HP_BASE + (tier - 1) * CONFIG.DREADNOUGHT_HP_PER_LEVEL;
+    this.maxHp = this.hp;
+    this.points = CONFIG.DREADNOUGHT_POINTS;
+    this.color = CONFIG.DREADNOUGHT_COLOR;
+
+    const mode = CONFIG.DIFFICULTY_MODES[diffMode];
+    this._shootInterval = Math.max(600, CONFIG.DREADNOUGHT_SHOOT_INTERVAL * mode.shootScale);
+    this._shootTimer = this._shootInterval * 0.5;
+    this._laserTimer = 0;
+    this._dir = 1;
+    this._pendingBullets = [];
+    this.laser = null;
+  }
+
+  get phase() {
+    const ratio = this.hp / this.maxHp;
+    if (ratio > 2 / 3) return 1;
+    if (ratio > 1 / 3) return 2;
+    return 3;
+  }
+
+  get _speed() {
+    switch (this.phase) {
+      case 1: return CONFIG.DREADNOUGHT_SPEED_P1;
+      case 2: return CONFIG.DREADNOUGHT_SPEED_P2;
+      default: return CONFIG.DREADNOUGHT_SPEED_P3;
+    }
+  }
+
+  get left()   { return this.x - this.width / 2; }
+  get right()  { return this.x + this.width / 2; }
+  get top()    { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+
+  update(dt, playerX) {
+    const ms = dt * 1000;
+    const phase = this.phase;
+
+    // Movement — bounce left/right
+    this.x += this._dir * this._speed * dt;
+    if (this.right >= CONFIG.WIDTH - 20) { this.x = CONFIG.WIDTH - 20 - this.width / 2; this._dir = -1; }
+    if (this.left <= 20) { this.x = 20 + this.width / 2; this._dir = 1; }
+
+    // Shooting — phase 3 fires at double rate
+    this._shootTimer += ms;
+    const interval = this._shootInterval * (phase === 3 ? 0.5 : 1);
+    if (this._shootTimer >= interval) {
+      this._shootTimer = 0;
+      this._fire(playerX, phase);
+    }
+
+    // Laser (phase 2+)
+    if (phase >= 2) {
+      if (!this.laser) {
+        this._laserTimer += ms;
+        if (this._laserTimer >= CONFIG.DREADNOUGHT_LASER_INTERVAL) {
+          this._laserTimer = 0;
+          this.laser = { charging: true, firing: false, x: this.x, chargeTimer: 0, fireTimer: 0 };
+        }
+      } else if (this.laser.charging) {
+        this.laser.chargeTimer += ms;
+        this.laser.x = this.x;
+        if (this.laser.chargeTimer >= CONFIG.DREADNOUGHT_LASER_CHARGE) {
+          this.laser.charging = false;
+          this.laser.firing = true;
+          this.laser.fireTimer = 0;
+        }
+      } else if (this.laser.firing) {
+        this.laser.fireTimer += ms;
+        if (this.laser.fireTimer >= CONFIG.DREADNOUGHT_LASER_FIRE) {
+          this.laser = null;
+        }
+      }
+    }
+  }
+
+  _fire(playerX, phase) {
+    const spd = CONFIG.ENEMY_BULLET_SPEED;
+    // Gun port X offsets: grid cols 6, 14, 26, 34 at scale 4, sprite centered
+    // offset from sprite center (col 24): (col - 24) * 4 + 2 (half pixel)
+    for (const col of [6, 14, 26, 34]) {
+      const ox = (col - 24) * 4 + 2;
+      this._pendingBullets.push(new Bullet(this.x + ox, this.bottom, 0, spd, false));
+    }
+    // Phase 2+: aimed bullet toward player
+    if (phase >= 2 && playerX != null) {
+      const dx = playerX - this.x;
+      const dy = CONFIG.PLAYER_Y - this.bottom;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      this._pendingBullets.push(
+        new Bullet(this.x, this.bottom, (dx / dist) * spd * 1.3, (dy / dist) * spd * 1.3, false)
+      );
+    }
+  }
+
+  draw(ctx) {
+    // Laser charge glow behind sprite
+    if (this.laser?.charging) {
+      const p = this.laser.chargeTimer / CONFIG.DREADNOUGHT_LASER_CHARGE;
+      ctx.save();
+      ctx.globalAlpha = 0.2 + p * 0.5;
+      ctx.fillStyle = '#00ccff';
+      ctx.beginPath();
+      ctx.arc(this.x, this.bottom - 8, 18 + p * 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.drawImage(Sprites.dreadnought(), this.left, this.top);
+
+    // HP bar
+    const barW = this.width;
+    const barX = this.left;
+    const barY = this.top - 14;
+    const hpFrac = this.hp / this.maxHp;
+    ctx.fillStyle = '#112233';
+    ctx.fillRect(barX, barY, barW, 6);
+    ctx.fillStyle = hpFrac > 0.5 ? '#00ccff' : hpFrac > 0.25 ? '#ff8800' : '#ff2200';
+    ctx.fillRect(barX, barY, Math.max(0, barW * hpFrac), 6);
+    ctx.strokeStyle = '#224466';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, 6);
+
+    // Label
+    ctx.save();
+    ctx.fillStyle = '#66ddff';
+    ctx.font = "bold 7px 'Press Start 2P', monospace";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DREADNOUGHT', this.x, this.top - 25);
+    ctx.restore();
+  }
+}
+
+// ─── DreadnoughtGrid ──────────────────────────────────────────────────────────
+// Drop-in replacement for EnemyGrid / SwarmQueenGrid on levels % 3 === 0.
+class DreadnoughtGrid {
+  constructor(level, diffMode) {
+    this.dreadnought = new Dreadnought(level, diffMode);
+    this._bulletQueue = [];
+  }
+
+  get alive() {
+    return this.dreadnought.dead ? [] : [this.dreadnought];
+  }
+
+  get count() {
+    return this.alive.length;
+  }
+
+  update(dt, playerX) {
+    if (!this.dreadnought.dead) {
+      this.dreadnought.update(dt, playerX);
+      if (this.dreadnought._pendingBullets.length > 0) {
+        this._bulletQueue.push(...this.dreadnought._pendingBullets);
+        this.dreadnought._pendingBullets = [];
+      }
+    }
+    return this._bulletQueue.shift() || null;
+  }
+
+  hasReachedBottom() {
+    return false;
+  }
+
+  draw(ctx) {
+    if (!this.dreadnought.dead) this.dreadnought.draw(ctx);
+  }
+}
