@@ -595,6 +595,34 @@ const Sprites = (() => {
     ctx.fillRect(3 * s, 3 * s, 3 * s, 3 * s);
   }
 
+  // Hunter boss (16×10 grid, scale 3 → 48×30)
+  function _drawHunter(ctx) {
+    const s = 3;
+    const grid = [
+      [0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+      [0,1,1,1,0,0,1,1,1,1,0,0,1,1,1,0],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0],
+      [0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    ];
+    pixels(ctx, grid, CONFIG.HUNTER_COLOR, s);
+    ctx.fillStyle = '#ff2244';
+    ctx.fillRect(4*s, 3*s, s, s);
+    ctx.fillRect(11*s, 3*s, s, s);
+    ctx.fillStyle = '#ffaa00';
+    ctx.fillRect(5*s, 4*s, s, s);
+    ctx.fillRect(10*s, 4*s, s, s);
+    ctx.fillStyle = '#ff4400';
+    ctx.fillRect(2*s, 7*s, 2*s, s);
+    ctx.fillRect(6*s, 8*s, 4*s, s);
+    ctx.fillRect(12*s, 7*s, 2*s, s);
+  }
+
   // Dreadnought laser beam — drawn directly to game ctx (not cached)
   function drawDreadnoughtLaser(ctx, dn) {
     if (!dn.laser) return;
@@ -670,5 +698,6 @@ const Sprites = (() => {
     fortressBody:   () => get('fortressBody',   200, 64, _drawFortressBody),
     fortressTurret: () => get('fortressTurret',  28, 28, _drawFortressTurret),
     fortressCore:   () => get('fortressCore',    36, 36, _drawFortressCore),
+    hunter: () => get('hunter', 48, 30, _drawHunter),
   };
 })();

@@ -21,7 +21,17 @@ class Bullet {
     this.dead = false;
   }
 
-  update(dt) {
+  update(dt, playerX, playerY) {
+    if (this.homing && playerX != null) {
+      const spd = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+      const desiredAngle = Math.atan2(playerX - this.x, (playerY ?? CONFIG.PLAYER_Y) - this.y);
+      const currentAngle = Math.atan2(this.vx, this.vy);
+      let diff = ((desiredAngle - currentAngle + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      const turn = Math.sign(diff) * Math.min(Math.abs(diff), CONFIG.HUNTER_MISSILE_TURN_RATE * dt);
+      const newAngle = currentAngle + turn;
+      this.vx = Math.sin(newAngle) * spd;
+      this.vy = Math.cos(newAngle) * spd;
+    }
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     if (this.y < -30 || this.y > CONFIG.HEIGHT + 30 ||
@@ -37,6 +47,15 @@ class Bullet {
 
   draw(ctx) {
     if (!this.isPlayer) {
+      if (this.homing) {
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = '#ff6600';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y + 6, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.drawImage(Sprites.enemyBullet(), this.x - this.width / 2, this.y);
     } else if (this.type === 'SUPER_LASER') {
       ctx.drawImage(Sprites.superLaserBullet(), this.x - this.width / 2, this.y);
@@ -1185,6 +1204,134 @@ class DreadnoughtGrid {
   draw(ctx) {
     if (!this.dreadnought.dead) this.dreadnought.draw(ctx);
   }
+}
+
+// ─── Mine ─────────────────────────────────────────────────────────────────────
+class Mine {
+  constructor(x, y) {
+    this.x = x; this.y = y;
+    this.size = CONFIG.HUNTER_MINE_SIZE;
+    this.vy = CONFIG.HUNTER_MINE_FALL_SPEED;
+    this._stopped = false; this._life = 0;
+    this.isMine = true; this.dead = false; this._animTimer = 0;
+    this.color = CONFIG.HUNTER_MINE_COLOR;
+  }
+  get left()   { return this.x - this.size / 2; }
+  get right()  { return this.x + this.size / 2; }
+  get top()    { return this.y - this.size / 2; }
+  get bottom() { return this.y + this.size / 2; }
+  update(dt) {
+    this._animTimer += dt * 1000;
+    if (!this._stopped) {
+      this.y += this.vy * dt;
+      if (this.y >= CONFIG.HUNTER_MINE_STOP_Y) { this.y = CONFIG.HUNTER_MINE_STOP_Y; this._stopped = true; }
+    } else {
+      this._life += dt * 1000;
+      if (this._life >= CONFIG.HUNTER_MINE_LIFETIME) this.dead = true;
+    }
+  }
+  draw(ctx) {
+    const pulse = (Math.sin(this._animTimer * 0.005) + 1) / 2;
+    const s = this.size / 2;
+    ctx.save();
+    ctx.globalAlpha = 0.25 + pulse * 0.35;
+    ctx.fillStyle = this.color;
+    ctx.beginPath(); ctx.arc(this.x, this.y, s + 6, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.y - s); ctx.lineTo(this.x + s, this.y);
+    ctx.lineTo(this.x, this.y + s); ctx.lineTo(this.x - s, this.y);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffaa00';
+    ctx.beginPath(); ctx.arc(this.x, this.y, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ─── Hunter ───────────────────────────────────────────────────────────────────
+class Hunter {
+  constructor(level, diffMode) {
+    this.x = CONFIG.WIDTH / 2; this.y = 110;
+    this.width = 48; this.height = 30;
+    this.dead = false; this.isHunter = true;
+    const tier = Math.floor(level / 5);
+    this.hp = CONFIG.HUNTER_HP_BASE + (tier - 1) * CONFIG.HUNTER_HP_PER_LEVEL;
+    this.maxHp = this.hp;
+    this.points = CONFIG.HUNTER_POINTS; this.color = CONFIG.HUNTER_COLOR;
+    this._missileTimer = CONFIG.HUNTER_MISSILE_INTERVAL * 0.6;
+    this._mineTimer = CONFIG.HUNTER_MINE_INTERVAL * 0.8;
+    this._pendingBullets = []; this._pendingMines = []; this._animTimer = 0;
+  }
+  get phase() { return (this.hp / this.maxHp) <= 1/3 ? 2 : 1; }
+  get left()   { return this.x - this.width / 2; }
+  get right()  { return this.x + this.width / 2; }
+  get top()    { return this.y - this.height / 2; }
+  get bottom() { return this.y + this.height / 2; }
+  update(dt, playerX) {
+    const ms = dt * 1000;
+    this._animTimer += ms;
+    const tx = playerX ?? CONFIG.WIDTH / 2;
+    const dx = tx - this.x;
+    this.x += Math.sign(dx) * Math.min(Math.abs(dx), CONFIG.HUNTER_SPEED * dt);
+    this.x = Math.max(this.width / 2 + 10, Math.min(CONFIG.WIDTH - this.width / 2 - 10, this.x));
+    const interval = this.phase === 2 ? CONFIG.HUNTER_MISSILE_INTERVAL * 0.5 : CONFIG.HUNTER_MISSILE_INTERVAL;
+    this._missileTimer += ms;
+    if (this._missileTimer >= interval) {
+      this._missileTimer = 0;
+      const b = new Bullet(this.x, this.bottom, 0, CONFIG.HUNTER_MISSILE_SPEED, false);
+      b.homing = true;
+      this._pendingBullets.push(b);
+    }
+    this._mineTimer += ms;
+    if (this._mineTimer >= CONFIG.HUNTER_MINE_INTERVAL) {
+      this._mineTimer = 0;
+      this._pendingMines.push(new Mine(this.x, this.bottom + 5));
+    }
+  }
+  draw(ctx) {
+    if (this.phase === 2) {
+      const pulse = (Math.sin(this._animTimer * 0.008) + 1) / 2;
+      ctx.save(); ctx.globalAlpha = 0.2 + pulse * 0.4; ctx.fillStyle = '#ff2244';
+      ctx.beginPath(); ctx.arc(this.x, this.y, 32, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    ctx.drawImage(Sprites.hunter(), this.left, this.top);
+    const barW = this.width, barX = this.left, barY = this.top - 12;
+    const hpFrac = this.hp / this.maxHp;
+    ctx.fillStyle = '#330011'; ctx.fillRect(barX, barY, barW, 5);
+    ctx.fillStyle = hpFrac > 0.5 ? '#ff2244' : hpFrac > 0.25 ? '#ff8800' : '#ff0000';
+    ctx.fillRect(barX, barY, Math.max(0, barW * hpFrac), 5);
+    ctx.strokeStyle = '#660022'; ctx.lineWidth = 1; ctx.strokeRect(barX, barY, barW, 5);
+    ctx.save(); ctx.fillStyle = '#ff4466'; ctx.font = "bold 7px 'Press Start 2P', monospace";
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('HUNTER', this.x, this.top - 22); ctx.restore();
+  }
+}
+
+// ─── HunterGrid ───────────────────────────────────────────────────────────────
+class HunterGrid {
+  constructor(level, diffMode) {
+    this.hunter = new Hunter(level, diffMode);
+    this._bulletQueue = []; this._pendingMines = [];
+  }
+  get alive() { return this.hunter.dead ? [] : [this.hunter]; }
+  get count()  { return this.alive.length; }
+  update(dt, playerX) {
+    if (!this.hunter.dead) {
+      this.hunter.update(dt, playerX);
+      if (this.hunter._pendingBullets.length > 0) {
+        this._bulletQueue.push(...this.hunter._pendingBullets);
+        this.hunter._pendingBullets = [];
+      }
+      if (this.hunter._pendingMines.length > 0) {
+        this._pendingMines.push(...this.hunter._pendingMines);
+        this.hunter._pendingMines = [];
+      }
+    }
+    return this._bulletQueue.shift() || null;
+  }
+  hasReachedBottom() { return false; }
+  draw(ctx) { if (!this.hunter.dead) this.hunter.draw(ctx); }
 }
 
 // ─── FortressTurret ───────────────────────────────────────────────────────────

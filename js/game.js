@@ -38,6 +38,7 @@ class Game {
     this.bombBlast = null;
     this.coins = [];
     this.coinCount = 0;
+    this.mines = [];
 
     // Combo
     this.comboCount = 0;
@@ -127,10 +128,12 @@ class Game {
       ? new FortressGrid(this.level, this.difficultyMode)
       : (this.level % 3 === 0)
         ? new DreadnoughtGrid(this.level, this.difficultyMode)
-        : (this.level % 2 === 0)
-          ? new SwarmQueenGrid(this.level, this.difficultyMode)
-          : new EnemyGrid(this.level, this.difficultyMode);
-    this.bossAnnounce = (this.level % 4 === 0 || this.level % 3 === 0 || this.level % 2 === 0) ? 3000 : 0;
+        : (this.level % 5 === 0)
+          ? new HunterGrid(this.level, this.difficultyMode)
+          : (this.level % 2 === 0)
+            ? new SwarmQueenGrid(this.level, this.difficultyMode)
+            : new EnemyGrid(this.level, this.difficultyMode);
+    this.bossAnnounce = (this.level % 4 === 0 || this.level % 3 === 0 || this.level % 5 === 0 || this.level % 2 === 0) ? 3000 : 0;
     this.bullets = [];
     this.particles = [];
     this.scorePopups = [];
@@ -139,6 +142,7 @@ class Game {
     this.powerupInterval = this._newPowerupInterval();
     this.bombBlast = null;
     this.coins = [];
+    this.mines = [];
     this.comboCount = 0;
     this.comboTimer = 0;
     this.bonusShip = null;
@@ -165,7 +169,20 @@ class Game {
       const dx = enemy.x - cx;
       const dy = enemy.y - cy;
       if (dx * dx + dy * dy <= r2) {
-        if (enemy.isFortressTurret || enemy.isFortressCore) {
+        if (enemy.isHunter) {
+          enemy.hp -= 5;
+          this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY * 2));
+          if (enemy.hp <= 0) {
+            enemy.dead = true;
+            this.score += CONFIG.HUNTER_POINTS;
+            if (this.score > this.hiScore) this.hiScore = this.score;
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: CONFIG.HUNTER_POINTS, life: 1200 });
+            this._dropHunterRewards(enemy.x, enemy.y);
+            this._registerKill();
+          } else {
+            this.scorePopups.push({ x: enemy.x, y: enemy.y, value: 'BOMB HIT', life: 800, color: '#ff4466' });
+          }
+        } else if (enemy.isFortressTurret || enemy.isFortressCore) {
           enemy.hp -= 5;
           this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY * 2));
           if (enemy.hp <= 0) {
@@ -230,6 +247,15 @@ class Game {
       }
     }
 
+    // Destroy mines in radius
+    for (const m of this.mines) {
+      const mx = m.x - cx, my = m.y - cy;
+      if (mx*mx + my*my <= r2) {
+        m.dead = true;
+        this.particles.push(...spawnParticles(m.x, m.y, m.color, 4));
+      }
+    }
+
     this.bombBlast = { cx, cy, timer: 0 };
   }
 
@@ -248,6 +274,11 @@ class Game {
     for (let i = -2; i <= 2; i++) this.coins.push(new Coin(x + i * 18, y));
     this.powerups.push(new PowerUp(x - 20));
     this.powerups.push(new PowerUp(x + 20));
+  }
+
+  _dropHunterRewards(x, y) {
+    for (let i = -1; i <= 1; i++) this.coins.push(new Coin(x + i * 22, y));
+    this.powerups.push(new PowerUp(x));
   }
 
   _newPowerupInterval() {
@@ -343,6 +374,10 @@ class Game {
     const bossMatch = this.cheatBuffer.match(/BOSS([1-9])$/);
     if (bossMatch) {
       this.cheatLevel = parseInt(bossMatch[1]) * 2;
+      this.cheatBuffer = '';
+    }
+    if (this.cheatBuffer.endsWith('HUNT')) {
+      this.cheatLevel = 5;
       this.cheatBuffer = '';
     }
 
@@ -478,6 +513,10 @@ class Game {
     // Enemy grid
     const enemyBullet = this.enemyGrid.update(dt, this.player ? this.player.x : CONFIG.WIDTH / 2);
     if (enemyBullet) this.bullets.push(enemyBullet);
+    if (this.enemyGrid._pendingMines?.length > 0) {
+      this.mines.push(...this.enemyGrid._pendingMines);
+      this.enemyGrid._pendingMines = [];
+    }
 
     // Dreadnought laser damage
     const dn = this.enemyGrid.dreadnought;
@@ -493,8 +532,12 @@ class Game {
     }
 
     // Bullets
-    for (const b of this.bullets) b.update(dt);
+    for (const b of this.bullets) b.update(dt, this.player?.x, this.player?.y);
     this.bullets = this.bullets.filter(b => !b.dead);
+
+    // Mines
+    for (const m of this.mines) m.update(dt);
+    this.mines = this.mines.filter(m => !m.dead);
 
     // Bonus ship timer
     this.bonusShipTimer += dt * 1000;
@@ -603,7 +646,21 @@ class Game {
       for (const enemy of this.enemyGrid.alive) {
         if (bullet.dead) break;
         if (this._aabb(bullet, enemy)) {
-          if (enemy.isFortressTurret) {
+          if (enemy.isHunter) {
+            bullet.dead = true;
+            enemy.hp--;
+            this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
+            if (enemy.hp <= 0) {
+              enemy.dead = true;
+              this.score += CONFIG.HUNTER_POINTS;
+              if (this.score > this.hiScore) this.hiScore = this.score;
+              this.scorePopups.push({ x: enemy.x, y: enemy.y, value: CONFIG.HUNTER_POINTS, life: 1200 });
+              this._dropHunterRewards(enemy.x, enemy.y);
+              this._registerKill();
+            } else {
+              this.scorePopups.push({ x: bullet.x, y: bullet.y, value: 'HIT', life: 500, color: '#ff4466' });
+            }
+          } else if (enemy.isFortressTurret) {
             bullet.dead = true;
             enemy.hp--;
             this.particles.push(...spawnParticles(enemy.x, enemy.y, enemy.color, CONFIG.PARTICLE_COUNT_ENEMY));
@@ -698,6 +755,18 @@ class Game {
           break;
         }
       }
+
+      // vs mines
+      if (!bullet.dead) {
+        for (const mine of this.mines) {
+          if (!mine.dead && this._aabb(bullet, mine)) {
+            bullet.dead = true;
+            mine.dead = true;
+            this.particles.push(...spawnParticles(mine.x, mine.y, mine.color, 5));
+            break;
+          }
+        }
+      }
     }
 
     // Enemy bullets vs player
@@ -719,6 +788,15 @@ class Game {
           bullet.dead = true;
           break;
         }
+      }
+    }
+
+    // Mines vs player
+    for (const mine of this.mines) {
+      if (!mine.dead && this._aabb(mine, this.player)) {
+        mine.dead = true;
+        const wasHit = this.player.hit();
+        if (wasHit) this.particles.push(...spawnParticles(this.player.x, this.player.y, CONFIG.PLAYER_COLOR, 6));
       }
     }
 
@@ -836,6 +914,9 @@ class Game {
     // Power-ups
     for (const pu of this.powerups) pu.draw(ctx);
 
+    // Mines
+    for (const m of this.mines) m.draw(ctx);
+
     // Bomb blast
     if (this.bombBlast) {
       const b = this.bombBlast;
@@ -895,12 +976,13 @@ class Game {
       const alpha = Math.min(1, this.bossAnnounce / 600);
       const isFortress    = this.level % 4 === 0;
       const isDreadnought = !isFortress && this.level % 3 === 0;
-      const bossName  = isFortress ? 'FORTRESS' : isDreadnought ? 'DREADNOUGHT' : 'SWARM QUEEN';
-      const bossColor = isFortress ? '#aabbcc'  : isDreadnought ? '#66ddff'     : '#ff88ff';
+      const isHunter      = !isFortress && !isDreadnought && this.level % 5 === 0;
+      const bossName  = isFortress ? 'FORTRESS' : isDreadnought ? 'DREADNOUGHT' : isHunter ? 'HUNTER' : 'SWARM QUEEN';
+      const bossColor = isFortress ? '#aabbcc'  : isDreadnought ? '#66ddff'     : isHunter ? '#ff4466' : '#ff88ff';
       UI.text(ctx, 'BOSS BATTLE', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 18, {
-        color: isFortress ? '#8899aa' : isDreadnought ? '#00ccff' : '#ff44cc',
+        color: isFortress ? '#8899aa' : isDreadnought ? '#00ccff' : isHunter ? '#ff2244' : '#ff44cc',
         size: 22, alpha,
-        shadow: isFortress ? '#112233' : isDreadnought ? '#002244' : '#660033',
+        shadow: isFortress ? '#112233' : isDreadnought ? '#002244' : isHunter ? '#330011' : '#660033',
       });
       UI.text(ctx, bossName, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 18, {
         color: bossColor, size: 14, alpha,
