@@ -11,7 +11,7 @@ class InputManager {
       }
       this.keys.set(e.code, true);
       // Prevent page scrolling on arrow keys and space
-      if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+      if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) {
         e.preventDefault();
       }
     });

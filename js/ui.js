@@ -151,7 +151,7 @@ const UI = (() => {
   }
 
   // Main menu
-  function drawMenu(ctx, stars, time, diffMode, bgTheme = -1) {
+  function drawMenu(ctx, stars, time, diffMode, bgTheme = -1, shieldsEnabled = true) {
     drawStars(ctx, stars);
 
     // Title
@@ -214,15 +214,21 @@ const UI = (() => {
 
     text(ctx, '\u2191 \u2193  CYCLE BACKGROUND', CONFIG.WIDTH / 2, 360, { color: '#444455', size: 7 });
 
+    // ── Shields toggle ───────────────────────────────────────────────────────
+    text(ctx, 'SHIELDS', CONFIG.WIDTH / 2, 377, { color: '#444466', size: 8 });
+    const shieldColor = shieldsEnabled ? '#00ff88' : '#555555';
+    text(ctx, shieldsEnabled ? '[ ON ]' : '[ OFF ]', CONFIG.WIDTH / 2, 392, { color: shieldColor, size: 10 });
+    text(ctx, 'TAB  TOGGLE SHIELDS', CONFIG.WIDTH / 2, 407, { color: '#333344', size: 7 });
+
     // ── Enemy showcase (shifted down to make room) ───────────────────────────
     const centerX = CONFIG.WIDTH / 2;
     const frame = Math.floor(time / 500) % 2;
 
     const rows = [
-      { sprite: Sprites.enemyC(frame), y: 388, label: '= 40 PTS' },
-      { sprite: Sprites.enemyB(frame), y: 420, label: '= 20 PTS' },
-      { sprite: Sprites.enemyA(frame), y: 452, label: '= 10 PTS' },
-      { sprite: Sprites.bonusShip(),   y: 484, label: '= ??? PTS' },
+      { sprite: Sprites.enemyC(frame), y: 422, label: '= 40 PTS' },
+      { sprite: Sprites.enemyB(frame), y: 450, label: '= 20 PTS' },
+      { sprite: Sprites.enemyA(frame), y: 478, label: '= 10 PTS' },
+      { sprite: Sprites.bonusShip(),   y: 506, label: '= ??? PTS' },
     ];
 
     for (const row of rows) {
@@ -233,13 +239,13 @@ const UI = (() => {
     // Press Enter blink
     const blink = Math.floor(time / 500) % 2 === 0;
     if (blink) {
-      text(ctx, 'PRESS ENTER TO START', CONFIG.WIDTH / 2, 518, {
+      text(ctx, 'PRESS ENTER TO START', CONFIG.WIDTH / 2, 540, {
         color: '#ffdd00',
         size: 12,
       });
     }
 
-    text(ctx, 'A/D: MOVE   SPACE: FIRE   X: BOMB   P: PAUSE', CONFIG.WIDTH / 2, 558, {
+    text(ctx, 'A/D: MOVE   SPACE: FIRE   X: BOMB   P: PAUSE', CONFIG.WIDTH / 2, 570, {
       color: '#444444',
       size: 8,
     });

@@ -27,6 +27,7 @@ class Game {
     this.enemyGrid = null;
     this.bullets = [];
     this.shields = [];
+    this.shieldsEnabled = true;
     this.bonusShip = null;
     this.bonusShipTimer = 0;
     this.bonusShipInterval = 0;
@@ -152,6 +153,7 @@ class Game {
 
   _createShields() {
     this.shields = [];
+    if (!this.shieldsEnabled) return;
     const spacing = CONFIG.WIDTH / (CONFIG.SHIELD_COUNT + 1);
     for (let i = 0; i < CONFIG.SHIELD_COUNT; i++) {
       const x = spacing * (i + 1);
@@ -357,6 +359,11 @@ class Game {
     }
     if (this.input.isJustPressed('ArrowDown') || this.input.isJustPressed('KeyS')) {
       this.menuBgTheme = this.menuBgTheme >= bgCount - 1 ? -1 : this.menuBgTheme + 1;
+    }
+
+    // Shields toggle
+    if (this.input.isJustPressed('Tab')) {
+      this.shieldsEnabled = !this.shieldsEnabled;
     }
 
     // Cheat code input (track letters A-Z and digits 1-9)
@@ -844,7 +851,7 @@ class Game {
 
     switch (this.state) {
       case STATES.MENU:
-        UI.drawMenu(ctx, this.stars, Date.now(), this.difficultyMode, this.menuBgTheme);
+        UI.drawMenu(ctx, this.stars, Date.now(), this.difficultyMode, this.menuBgTheme, this.shieldsEnabled);
         if (this.cheatLevel > 0) {
           const pulse = 0.7 + 0.3 * Math.sin(Date.now() * 0.01);
           UI.text(ctx, `CHEAT: BOSS ${this.cheatLevel / 2}  (LEVEL ${this.cheatLevel})`, CONFIG.WIDTH / 2, CONFIG.HEIGHT - 58, {
