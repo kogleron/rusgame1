@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cover Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    body { background: #111; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; min-height: 100vh; margin: 0; gap: 20px; }
+    canvas { border: 1px solid #333; }
+    button { background: #00ff88; border: none; padding: 12px 28px; font-family: 'Press Start 2P', monospace;
+             font-size: 12px; cursor: pointer; color: #000; border-radius: 4px; }
+    button:hover { background: #00ddaa; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="640" height="360"></canvas>
+  <button onclick="download()">Download PNG</button>
+
+  <script>
+    // ── pixel grid helper ────────────────────────────────────────────────────
+    function pixels(ctx, grid, color, scale, ox, oy) {
+      ctx.fillStyle = color;
+      for (let r = 0; r < grid.length; r++)
+        for (let c = 0; c < grid[r].length; c++)
+          if (grid[r][c]) ctx.fillRect(ox + c * scale, oy + r * scale, scale, scale);
+    }
+
+    // ── sprite pixel grids ───────────────────────────────────────────────────
+    const GRID_PLAYER = [
+      [0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],
+      [0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0],
+      [1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1],
+      [1,0,0,0,1,1,1,1,1,1,1,1,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    ];
+
+    const GRID_ENEMY_A = [
+      [0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0],
+      [0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0],
+      [0,1,1,0,1,1,1,1,1,1,0,1,1,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0],
+      [1,0,1,1,1,1,1,1,1,1,1,1,1,0,1,0],
+      [1,0,1,0,0,0,0,0,0,0,0,0,1,0,1,0],
+      [0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0],
+    ];
+
+    const GRID_ENEMY_B = [
+      [0,0,0,0,0,1,0,0,0,0,1,0,0,0],
+      [0,0,0,0,0,0,1,0,0,1,0,0,0,0],
+      [0,0,0,0,0,1,1,1,1,1,1,0,0,0],
+      [0,0,0,0,1,1,0,1,1,0,1,1,0,0],
+      [0,0,0,1,1,1,1,1,1,1,1,1,1,0],
+      [0,0,1,1,1,1,1,1,1,1,1,1,1,1],
+      [0,0,1,0,1,1,1,1,1,1,1,1,0,1],
+      [0,0,1,0,0,1,0,0,0,0,1,0,0,1],
+      [0,0,0,0,1,0,0,0,0,0,0,1,0,0],
+    ];
+
+    const GRID_ENEMY_C = [
+      [0,0,0,1,0,0,0,0,0,0,0,0],
+      [0,0,0,0,1,0,0,0,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,0,0,0],
+      [0,0,1,1,0,1,1,0,1,1,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,0],
+      [0,1,0,1,1,1,1,1,1,0,1,0],
+      [0,1,0,1,0,0,0,0,1,0,1,0],
+      [0,0,0,0,1,0,0,1,0,0,0,0],
+    ];
+
+    // ── draw ─────────────────────────────────────────────────────────────────
+    function draw(ctx) {
+      const W = 640, H = 360;
+
+      // Background
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H);
+
+      // Stars
+      const rng = (seed => () => { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (seed >>> 0) / 2**32; })(42);
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 120; i++) {
+        const x = rng() * W, y = rng() * H;
+        const r = rng() < 0.15 ? 1.5 : 0.8;
+        ctx.globalAlpha = 0.4 + rng() * 0.6;
+        ctx.fillRect(x, y, r, r);
+      }
+      ctx.globalAlpha = 1;
+
+      // Horizontal scanline glow at bottom of enemy zone
+      const grad = ctx.createLinearGradient(0, 200, 0, 240);
+      grad.addColorStop(0, 'rgba(0,255,136,0)');
+      grad.addColorStop(0.5, 'rgba(0,255,136,0.06)');
+      grad.addColorStop(1, 'rgba(0,255,136,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 200, W, 40);
+
+      // Enemy rows  —  scale 3, 3 types
+      const S = 3;
+
+      // Row C (purple) — 9 enemies
+      {
+        const cols = 9, gw = 12 * S, spacing = 16 * S;
+        const totalW = cols * gw + (cols - 1) * (spacing - gw);
+        const ox = (W - (cols - 1) * spacing - gw) / 2;
+        for (let i = 0; i < cols; i++)
+          pixels(ctx, GRID_ENEMY_C, '#cc44ff', S, ox + i * spacing, 48);
+      }
+
+      // Row B (orange) — 7 enemies  (two rows worth of spacing)
+      {
+        const cols = 7, gw = 14 * S, spacing = 18 * S;
+        const ox = (W - (cols - 1) * spacing - gw) / 2;
+        for (let i = 0; i < cols; i++)
+          pixels(ctx, GRID_ENEMY_B, '#ff9900', S, ox + i * spacing, 106);
+      }
+
+      // Row A (red) — 7 enemies
+      {
+        const cols = 7, gw = 16 * S, spacing = 18 * S;
+        const ox = (W - (cols - 1) * spacing - gw) / 2;
+        for (let i = 0; i < cols; i++)
+          pixels(ctx, GRID_ENEMY_A, '#ff4466', S, ox + i * spacing, 165);
+      }
+
+      // Decorative bottom line
+      ctx.strokeStyle = 'rgba(0,255,136,0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, H - 14); ctx.lineTo(W, H - 14); ctx.stroke();
+
+      // Title text with glow — wait for font then draw
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+
+      // Shadow / glow pass
+      ctx.shadowColor = '#00ff88';
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = '#00ff88';
+      ctx.font = '36px "Press Start 2P", monospace';
+      ctx.fillText('GALAXY', W / 2, H - 90);
+      ctx.shadowBlur = 0;
+
+      // Crisp white top pass
+      ctx.fillStyle = '#ccffee';
+      ctx.font = '36px "Press Start 2P", monospace';
+      ctx.fillText('GALAXY', W / 2, H - 90);
+
+      ctx.shadowColor = '#00ffff';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#00ffff';
+      ctx.font = '22px "Press Start 2P", monospace';
+      ctx.fillText('INVASION', W / 2, H - 46);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#88ffee';
+      ctx.font = '22px "Press Start 2P", monospace';
+      ctx.fillText('INVASION', W / 2, H - 46);
+    }
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+
+    // Draw once font is loaded
+    document.fonts.ready.then(() => draw(ctx));
+
+    function download() {
+      document.fonts.ready.then(() => {
+        draw(ctx);
+        const a = document.createElement('a');
+        a.download = 'galaxy-invasion-cover.png';
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      });
+    }
+  </script>
+</body>
+</html>

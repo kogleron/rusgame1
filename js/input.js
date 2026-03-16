@@ -57,4 +57,16 @@ class InputManager {
   isEnter() {
     return this.isJustPressed('Enter');
   }
+
+  // Touch / virtual button support
+  press(code) {
+    if (!this.keys.get(code)) {
+      this._justPressed.set(code, true);
+    }
+    this.keys.set(code, true);
+  }
+
+  release(code) {
+    this.keys.set(code, false);
+  }
 }

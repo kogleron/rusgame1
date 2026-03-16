@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>Galaxy Invasion</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
@@ -11,6 +12,26 @@
 <body>
   <div id="game-container">
     <canvas id="gameCanvas" width="800" height="600"></canvas>
+  </div>
+
+  <div id="touch-controls">
+    <div class="touch-group touch-dpad">
+      <div class="dpad-row">
+        <button class="touch-btn" data-code="ArrowUp">▲</button>
+      </div>
+      <div class="dpad-row">
+        <button class="touch-btn" data-code="ArrowLeft">◄</button>
+        <button class="touch-btn dpad-center" data-code="Enter">OK</button>
+        <button class="touch-btn" data-code="ArrowRight">►</button>
+      </div>
+      <div class="dpad-row">
+        <button class="touch-btn" data-code="ArrowDown">▼</button>
+      </div>
+    </div>
+    <div class="touch-group touch-actions">
+      <button class="touch-btn btn-bomb" data-code="KeyX">BOMB</button>
+      <button class="touch-btn btn-fire" data-code="Space">FIRE</button>
+    </div>
   </div>
 
   <script src="js/config.js"></script>

@@ -26,3 +26,107 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+
+/* Touch controls — hidden by default, shown via JS on touch devices */
+#touch-controls {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 130px;
+  padding: 10px 20px;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 100;
+  pointer-events: none;
+}
+
+#touch-controls.visible {
+  display: flex;
+}
+
+.touch-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.touch-dpad {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dpad-row {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+
+.touch-btn {
+  width: 52px;
+  height: 52px;
+  background: rgba(0, 255, 136, 0.12);
+  border: 2px solid rgba(0, 255, 136, 0.6);
+  border-radius: 8px;
+  color: #00ff88;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-btn:active,
+.touch-btn.pressed {
+  background: rgba(0, 255, 136, 0.35);
+  border-color: #00ff88;
+}
+
+.dpad-center {
+  font-size: 8px;
+  color: #aaffdd;
+  border-color: rgba(0, 255, 136, 0.4);
+}
+
+.touch-actions {
+  flex-direction: row;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.btn-bomb {
+  width: 60px;
+  height: 60px;
+  font-size: 7px;
+  color: #ff4466;
+  border-color: rgba(255, 68, 102, 0.7);
+  background: rgba(255, 68, 102, 0.1);
+}
+
+.btn-bomb:active,
+.btn-bomb.pressed {
+  background: rgba(255, 68, 102, 0.35);
+  border-color: #ff4466;
+}
+
+.btn-fire {
+  width: 90px;
+  height: 90px;
+  font-size: 9px;
+  color: #00ffff;
+  border-color: rgba(0, 255, 255, 0.7);
+  background: rgba(0, 255, 255, 0.1);
+}
+
+.btn-fire:active,
+.btn-fire.pressed {
+  background: rgba(0, 255, 255, 0.35);
+  border-color: #00ffff;
+}
