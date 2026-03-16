@@ -64,6 +64,10 @@ class Game {
     this.cheatBuffer = '';
     this.cheatLevel = 0;
 
+    // Boss rotation queue (shuffled, no repeats until all seen)
+    this.bossQueue = [];
+    this.currentBossType = null;
+
     // UI state
     this.bossAnnounce = 0;
     this.stars = UI.createStars();
@@ -104,6 +108,20 @@ class Game {
 
   // ─── State transitions ───────────────────────────────────────────────────────
 
+  _shuffleBossQueue() {
+    const bosses = ['fortress', 'dreadnought', 'hunter', 'queen'];
+    for (let i = bosses.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bosses[i], bosses[j]] = [bosses[j], bosses[i]];
+    }
+    this.bossQueue = bosses;
+  }
+
+  _nextBossType() {
+    if (this.bossQueue.length === 0) this._shuffleBossQueue();
+    return this.bossQueue.pop();
+  }
+
   _startGame(startLevel = 1) {
     this.score = 0;
     this.level = startLevel;
@@ -112,6 +130,7 @@ class Game {
     this.comboCount = 0;
     this.comboTimer = 0;
     this.comboBanner = null;
+    this.bossQueue = [];
     if (this.menuBgTheme >= 0) {
       Background.setTheme(this.menuBgTheme);
       this._startLevel(true);   // skip auto-cycle — theme already set
@@ -125,16 +144,23 @@ class Game {
     if (!skipBgCycle) Background.cycleTheme();
     this.player = new Player();
     this.player.upgradeDoubleGun = this.upgradeDoubleGun;
-    this.enemyGrid = (this.level % 4 === 0)
-      ? new FortressGrid(this.level, this.difficultyMode)
-      : (this.level % 3 === 0)
-        ? new DreadnoughtGrid(this.level, this.difficultyMode)
-        : (this.level % 5 === 0)
-          ? new HunterGrid(this.level, this.difficultyMode)
-          : (this.level % 2 === 0)
-            ? new SwarmQueenGrid(this.level, this.difficultyMode)
-            : new EnemyGrid(this.level, this.difficultyMode);
-    this.bossAnnounce = (this.level % 4 === 0 || this.level % 3 === 0 || this.level % 5 === 0 || this.level % 2 === 0) ? 3000 : 0;
+    const isBossLevel = this.level % 3 === 0;
+    if (isBossLevel) {
+      this.currentBossType = this._nextBossType();
+      if (this.currentBossType === 'fortress') {
+        this.enemyGrid = new FortressGrid(this.level, this.difficultyMode);
+      } else if (this.currentBossType === 'dreadnought') {
+        this.enemyGrid = new DreadnoughtGrid(this.level, this.difficultyMode);
+      } else if (this.currentBossType === 'hunter') {
+        this.enemyGrid = new HunterGrid(this.level, this.difficultyMode);
+      } else {
+        this.enemyGrid = new SwarmQueenGrid(this.level, this.difficultyMode);
+      }
+    } else {
+      this.currentBossType = null;
+      this.enemyGrid = new EnemyGrid(this.level, this.difficultyMode);
+    }
+    this.bossAnnounce = isBossLevel ? 3000 : 0;
     this.bullets = [];
     this.particles = [];
     this.scorePopups = [];
@@ -981,15 +1007,13 @@ class Game {
     // Boss announce overlay
     if (this.bossAnnounce > 0) {
       const alpha = Math.min(1, this.bossAnnounce / 600);
-      const isFortress    = this.level % 4 === 0;
-      const isDreadnought = !isFortress && this.level % 3 === 0;
-      const isHunter      = !isFortress && !isDreadnought && this.level % 5 === 0;
-      const bossName  = isFortress ? 'FORTRESS' : isDreadnought ? 'DREADNOUGHT' : isHunter ? 'HUNTER' : 'SWARM QUEEN';
-      const bossColor = isFortress ? '#aabbcc'  : isDreadnought ? '#66ddff'     : isHunter ? '#ff4466' : '#ff88ff';
+      const bt = this.currentBossType;
+      const bossName  = bt === 'fortress' ? 'FORTRESS' : bt === 'dreadnought' ? 'DREADNOUGHT' : bt === 'hunter' ? 'HUNTER' : 'SWARM QUEEN';
+      const bossColor = bt === 'fortress' ? '#aabbcc'  : bt === 'dreadnought' ? '#66ddff'     : bt === 'hunter' ? '#ff4466' : '#ff88ff';
       UI.text(ctx, 'BOSS BATTLE', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 18, {
-        color: isFortress ? '#8899aa' : isDreadnought ? '#00ccff' : isHunter ? '#ff2244' : '#ff44cc',
+        color: bt === 'fortress' ? '#8899aa' : bt === 'dreadnought' ? '#00ccff' : bt === 'hunter' ? '#ff2244' : '#ff44cc',
         size: 22, alpha,
-        shadow: isFortress ? '#112233' : isDreadnought ? '#002244' : isHunter ? '#330011' : '#660033',
+        shadow: bt === 'fortress' ? '#112233' : bt === 'dreadnought' ? '#002244' : bt === 'hunter' ? '#330011' : '#660033',
       });
       UI.text(ctx, bossName, CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 18, {
         color: bossColor, size: 14, alpha,
