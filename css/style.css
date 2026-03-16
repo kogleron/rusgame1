@@ -46,6 +46,13 @@ body {
   display: flex;
 }
 
+/* ── Portrait mode: tighter bar, bigger thumb targets ─────────────────────── */
+#touch-controls.portrait {
+  height: 110px;
+  padding: 8px 12px;
+  gap: 8px;
+}
+
 .touch-group {
   display: flex;
   align-items: center;
@@ -129,4 +136,32 @@ body {
 .btn-fire.pressed {
   background: rgba(0, 255, 255, 0.35);
   border-color: #00ffff;
+}
+
+/* ── Portrait overrides: wider LEFT/RIGHT, larger FIRE ────────────────────── */
+#touch-controls.portrait .touch-btn {
+  width: 56px;
+  height: 56px;
+}
+
+#touch-controls.portrait .btn-left,
+#touch-controls.portrait .btn-right {
+  width: 72px;
+  height: 90px;
+  font-size: 22px;
+}
+
+#touch-controls.portrait .btn-fire {
+  width: 100px;
+  height: 90px;
+}
+
+#touch-controls.portrait .btn-bomb {
+  width: 64px;
+  height: 64px;
+  font-size: 7px;
+}
+
+#touch-controls.portrait .touch-actions {
+  gap: 8px;
 }

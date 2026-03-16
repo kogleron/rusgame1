@@ -11,25 +11,27 @@ window.addEventListener('DOMContentLoaded', () => {
   const touchControls = document.getElementById('touch-controls');
   const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
+  // Apply responsive canvas dimensions determined by config.js at load time
+  canvas.width  = CONFIG.WIDTH;
+  canvas.height = CONFIG.HEIGHT;
+
   const game = new Game(canvas);
   game.start();
 
   // ── Canvas scaling ────────────────────────────────────────────────────────
-  const GAME_W = 800;
-  const GAME_H = 600;
-  const TOUCH_ZONE_H = isTouchDevice ? 130 : 0;
+  const TOUCH_ZONE_H = isTouchDevice ? (CONFIG.PORTRAIT_MOBILE ? 110 : 130) : 0;
 
   function fitCanvas() {
     const availW = window.innerWidth;
     const availH = window.innerHeight - TOUCH_ZONE_H;
-    const scale = Math.min(availW / GAME_W, availH / GAME_H);
-    const x = (window.innerWidth - GAME_W * scale) / 2;
-    const y = (availH - GAME_H * scale) / 2;
+    const scale = Math.min(availW / CONFIG.WIDTH, availH / CONFIG.HEIGHT);
+    const x = (window.innerWidth  - CONFIG.WIDTH  * scale) / 2;
+    const y = Math.max(0, (availH - CONFIG.HEIGHT * scale) / 2);
 
     const container = document.getElementById('game-container');
     container.style.position = 'fixed';
     container.style.left = x + 'px';
-    container.style.top = y + 'px';
+    container.style.top  = y + 'px';
     container.style.transformOrigin = '0 0';
     container.style.transform = `scale(${scale})`;
   }
@@ -42,6 +44,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!isTouchDevice) return;
 
   touchControls.classList.add('visible');
+  if (CONFIG.PORTRAIT_MOBILE) touchControls.classList.add('portrait');
 
   // Bind each button to an input key via press/release
   touchControls.querySelectorAll('.touch-btn').forEach(btn => {
@@ -68,12 +71,12 @@ window.addEventListener('DOMContentLoaded', () => {
     };
 
     btn.addEventListener('touchstart', onStart, { passive: false });
-    btn.addEventListener('touchend', onEnd, { passive: false });
-    btn.addEventListener('touchcancel', onEnd, { passive: false });
+    btn.addEventListener('touchend',   onEnd,   { passive: false });
+    btn.addEventListener('touchcancel', onEnd,  { passive: false });
 
     // Pointer events as fallback (mouse testing on desktop)
-    btn.addEventListener('pointerdown', onStart);
-    btn.addEventListener('pointerup', onEnd);
+    btn.addEventListener('pointerdown',  onStart);
+    btn.addEventListener('pointerup',    onEnd);
     btn.addEventListener('pointercancel', onEnd);
   });
 

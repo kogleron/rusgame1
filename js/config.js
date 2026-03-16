@@ -1,26 +1,40 @@
 'use strict';
 
+// Portrait mobile detection — executed at load time before the DOM is ready.
+// 480×680 fills ~80% of a phone screen; 800×600 fills ~35%.
+const _MOBILE_PORTRAIT = ('ontouchstart' in window || navigator.maxTouchPoints > 0)
+  && window.innerWidth < window.innerHeight
+  && window.innerWidth < 700;
+
+const _GW = _MOBILE_PORTRAIT ? 480 : 800;
+const _GH = _MOBILE_PORTRAIT ? 680 : 600;
+const _SX = _GW / 800;   // 0.6  on portrait, 1.0 on desktop
+const _SY = _GH / 600;   // 1.133 on portrait, 1.0 on desktop
+const _px = v => Math.round(v * _SX);
+const _py = v => Math.round(v * _SY);
+
 const CONFIG = {
   // Canvas
-  WIDTH: 800,
-  HEIGHT: 600,
+  WIDTH: _GW,
+  HEIGHT: _GH,
+  PORTRAIT_MOBILE: _MOBILE_PORTRAIT,
 
   // Player
   PLAYER_SPEED: 220,
   PLAYER_BULLET_COOLDOWN: 300,
   PLAYER_LIVES: 3,
   PLAYER_INVINCIBILITY_DURATION: 2000,
-  PLAYER_Y: 540,
+  PLAYER_Y: _py(540),
   PLAYER_COLOR: '#00ff88',
 
   // Enemy grid
   ENEMY_COLS: 11,
   ENEMY_ROWS: 5,
-  ENEMY_START_X: 60,
-  ENEMY_START_Y: 80,
-  ENEMY_SPACING_X: 60,
-  ENEMY_SPACING_Y: 50,
-  ENEMY_STEP_DOWN: 20,
+  ENEMY_START_X: _px(60),
+  ENEMY_START_Y: _py(80),
+  ENEMY_SPACING_X: _px(60),
+  ENEMY_SPACING_Y: _py(50),
+  ENEMY_STEP_DOWN: _py(20),
   ENEMY_BASE_SPEED: 60,       // px/sec horizontal
   ENEMY_ANIM_INTERVAL: 500,   // ms between animation frames
 
@@ -39,7 +53,7 @@ const CONFIG = {
   BONUS_SHIP_INTERVAL_MIN: 25000,
   BONUS_SHIP_INTERVAL_MAX: 30000,
   BONUS_SHIP_SPEED: 150,
-  BONUS_SHIP_Y: 50,
+  BONUS_SHIP_Y: _py(50),
   BONUS_SHIP_POINTS: [50, 100, 150, 300],
   BONUS_SHIP_COLOR: '#ffdd00',
 
@@ -50,7 +64,7 @@ const CONFIG = {
 
   // Shields
   SHIELD_COUNT: 4,
-  SHIELD_Y: 460,
+  SHIELD_Y: _py(460),
   SHIELD_WIDTH: 64,
   SHIELD_HEIGHT: 48,
   SHIELD_COLOR: '#00ff88',
@@ -108,7 +122,7 @@ const CONFIG = {
 
   // Bomb super weapon
   BOMB_CHARGE_TIME: 5000,              // ms to fully charge
-  BOMB_RADIUS: 360,                    // 60% of 600 (HEIGHT)
+  BOMB_RADIUS: _py(360),               // 60% of HEIGHT
   BOMB_BLAST_DURATION: 700,            // ms explosion animation
 
   // Power-ups
@@ -154,7 +168,7 @@ const CONFIG = {
   HUNTER_MISSILE_INTERVAL: 3000,
   HUNTER_MINE_INTERVAL: 5000,
   HUNTER_MINE_FALL_SPEED: 60,
-  HUNTER_MINE_STOP_Y: 350,
+  HUNTER_MINE_STOP_Y: _py(350),
   HUNTER_MINE_LIFETIME: 7000,
   HUNTER_MINE_SIZE: 16,
   HUNTER_POINTS: 800,

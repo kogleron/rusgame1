@@ -854,7 +854,7 @@ class SwarmQueen {
     this.width = 80;
     this.height = 60;
     this.x = CONFIG.WIDTH / 2;
-    this.y = 130;
+    this.y = Math.round(130 * CONFIG.HEIGHT / 600);
     this.hp = CONFIG.SWARM_QUEEN_HP_BASE + Math.max(0, level - 2) * CONFIG.SWARM_QUEEN_HP_PER_LEVEL;
     this.maxHp = this.hp;
     this.points = CONFIG.SWARM_QUEEN_POINTS;
@@ -1031,7 +1031,7 @@ class Dreadnought {
     this.width = 192;
     this.height = 72;
     this.x = CONFIG.WIDTH / 2;
-    this.y = 90;
+    this.y = Math.round(90 * CONFIG.HEIGHT / 600);
     this.dead = false;
     this.isDreadnought = true;
 
@@ -1252,7 +1252,7 @@ class Mine {
 // ─── Hunter ───────────────────────────────────────────────────────────────────
 class Hunter {
   constructor(level, diffMode) {
-    this.x = CONFIG.WIDTH / 2; this.y = 110;
+    this.x = CONFIG.WIDTH / 2; this.y = Math.round(110 * CONFIG.HEIGHT / 600);
     this.width = 48; this.height = 30;
     this.dead = false; this.isHunter = true;
     const tier = Math.floor(level / 5);
@@ -1463,7 +1463,7 @@ class FortressCore {
 class Fortress {
   constructor(level, diffMode) {
     this.x = CONFIG.WIDTH / 2;
-    this.y = 68;
+    this.y = Math.round(68 * CONFIG.HEIGHT / 600);
     this.width = 200;
     this.height = 64;
 
